@@ -9,7 +9,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#020107">
-<link rel="stylesheet" href="estilo.css?v=202611180100">
+<link rel="stylesheet" href="estilo.css?v=202611260100">
 </head>
 <body>
 <!-- =====================================================================
@@ -31,7 +31,7 @@
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="comum.js?v=202611180100"></script>
+<script src="comum.js?v=202611260100"></script>
 <script>
 (async function () {
   const ctx = await exigirLogin('#geral');
@@ -63,14 +63,43 @@
   // mestre: todas as fichas. Jogador: as próprias e só o nome das dos colegas.
   async function personagens(camp, nomes) {
     if (camp.mestre_id === EU) {
-      const r = await sb.from('personagens').select('id,nome,nivel,jogador_id').eq('campanha_id', id).order('nome');
+      const r = await sb.from('personagens')
+        .select('id,nome,nivel,especializacao,jogador_id,foto_url,humanidade,friccao,pv_atual,pv_max,intelecto,vigor,motricidade')
+        .eq('campanha_id', id).order('nome');
       if (r.error) throw r.error;
-      return r.data.map(p => ({ id: p.id, nome: p.nome, abrir: true,
+      return r.data.map(p => Object.assign({}, p, { abrir: true,
+        dono: nomes.get(p.jogador_id) || 'jogador',
         nota: '(' + (nomes.get(p.jogador_id) || 'jogador') + ', nível ' + p.nivel + ')' }));
     }
     const r = await sb.rpc('personagens_da_campanha', { p_campanha: id });
     if (r.error) throw r.error;
     return r.data.map(p => ({ id: p.id, nome: p.nome, abrir: !!p.meu, nota: p.meu ? '(seu)' : '' }));
+  }
+
+  function medidor(classe, rotulo, valor, max, texto) {
+    const pct = max ? Math.max(0, Math.min(100, Math.round(valor / max * 100))) : 0;
+    const trilho = el('div', { class: 'trilho' }, el('i'));
+    trilho.firstChild.style.width = pct + '%';
+    return el('div', { class: 'medidor ' + classe }, el('span', { text: rotulo }), trilho, el('span', { text: texto }));
+  }
+
+  // visão do mestre: resumo da ficha (PV, Humanidade, Fricção e atributos) sem abrir a ficha
+  function resumoPersonagem(p) {
+    const retrato = el('div', { class: 'retrato' });
+    if (p.foto_url) retrato.append(el('img', { src: p.foto_url, alt: 'Foto de ' + p.nome }));
+    else retrato.textContent = iniciais(p.nome);
+    const atributos = el('div', { class: 'atributos-mini' },
+      [['INT', p.intelecto], ['VIG', p.vigor], ['MOT', p.motricidade]].map(([sigla, v]) =>
+        el('span', { class: 'attr-mini', title: ATRIBUTOS[sigla] }, sigla, el('b', { text: v }))));
+    return el('div', { class: 'dossie resumo' }, retrato,
+      el('div', {},
+        el('h3', {}, el('a', { href: 'ficha.html?id=' + p.id, text: p.nome })),
+        el('p', { class: 'sub', text: p.dono + ' · nível ' + p.nivel + (p.especializacao ? ', ' + p.especializacao : '') }),
+        el('div', { class: 'medidores' },
+          medidor('pv', 'PV', p.pv_atual, p.pv_max, p.pv_atual + '/' + p.pv_max),
+          medidor('', 'Humanidade', p.humanidade, 100, p.humanidade + '%'),
+          medidor('fric', 'Fricção', p.friccao, 100, p.friccao + '%')),
+        atributos));
   }
 
   function desenhar(c, idsJogadores, nomes, fichas) {
@@ -103,12 +132,16 @@
         idsJogadores.map(j => el('li', { text: nomes.get(j) || 'Jogador' }))));
 
     card.append(el('h4', { text: 'Personagens' }));
-    const ul = el('ul', { class: 'lista-nomes' });
-    fichas.forEach(p => ul.append(el('li', {},
-      p.abrir ? el('a', { href: 'ficha.html?id=' + p.id, text: p.nome }) : p.nome,
-      p.nota ? el('small', { text: ' ' + p.nota }) : null)));
-    if (!fichas.length) ul.append(el('li', { text: 'Nenhum personagem ainda' }));
-    card.append(ul);
+    if (mestre && fichas.length) {
+      card.append(el('div', { class: 'dossies resumos' }, fichas.map(resumoPersonagem)));
+    } else {
+      const ul = el('ul', { class: 'lista-nomes' });
+      fichas.forEach(p => ul.append(el('li', {},
+        p.abrir ? el('a', { href: 'ficha.html?id=' + p.id, text: p.nome }) : p.nome,
+        p.nota ? el('small', { text: ' ' + p.nota }) : null)));
+      if (!fichas.length) ul.append(el('li', { text: 'Nenhum personagem ainda' }));
+      card.append(ul);
+    }
 
     const acoes = el('div', { class: 'acoes' });
     if (jogador) {

@@ -199,6 +199,14 @@ textarea{resize:vertical;min-height:90px}
 .lista-nomes li small{color:var(--nevoa)}
 .campanha h4{font:400 17px var(--f-sigilo);letter-spacing:.03em;color:var(--nevoa);margin:12px 0 4px}
 
+/* resumo dos personagens na visão do mestre (campanha.html) */
+.resumos{margin:6px 0 12px}
+.dossie.resumo{background:var(--campo)}
+.dossie.resumo h3 a{color:var(--luz)}
+.atributos-mini{display:flex;gap:6px;margin:10px 0 0}
+.attr-mini{flex:1;display:flex;justify-content:space-between;align-items:center;gap:6px;border:1px solid var(--veio);border-radius:8px;padding:3px 8px;font:400 14px var(--f-sigilo);letter-spacing:.03em;color:var(--nevoa)}
+.attr-mini b{color:var(--luz);font:700 16px var(--f-titulo)}
+
 /* ---------- armas ---------- */
 .armas-layout{display:grid;grid-template-columns:minmax(300px,380px) 1fr;gap:20px;align-items:start}
 .armas-layout .bloco{position:sticky;top:84px}
