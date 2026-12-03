@@ -29,7 +29,3 @@ Para acrescentar uma categoria (por exemplo "Acessório"): copie um bloco de `ca
 ## Importante ao trocar peças
 A "receita" de cada personagem guarda o `id` da categoria e da peça. Se uma peça mudar de `id` ou for removida, os tokens já montados continuam com a imagem salva, mas ao reabrir no criador essa escolha volta para o padrão.
 
-## Peças militares (v3)
-Calça, botas, camisa, cabelo e cabeça (3 opções cada), geradas sobre `corpo-molde.png`.
-Opção com `"tingivel": false` (ex.: camuflados) mantém as cores próprias e esconde a paleta.
-Para remover uma peça ruim: apague a opção em `catalogo.json` (e o PNG).
