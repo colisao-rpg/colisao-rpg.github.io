@@ -100,13 +100,14 @@
     x.drawImage(img, 0, 0, tam, tam);
     return c;
   }
+  const tingeOpcao = (c, o) => !!c.tingivel && !(o && o.tingivel === false);
   const opcaoDe = (c, oid) => c.opcoes.find(o => o.id === oid) || null;
   async function camada(c, tam) {
     const s = sel[c.id];
     const o = s && s.opcao ? opcaoDe(c, s.opcao) : null;
     if (!o) return null;
     const img = await carregarImagem(o.arquivo);
-    return c.tingivel && s.cor ? tingir(img, s.cor, tam) : img;
+    return tingeOpcao(c, o) && s.cor ? tingir(img, s.cor, tam) : img;
   }
   async function desenhar() {
     const n = ++seq, T = cat.tamanho;
@@ -146,7 +147,7 @@
     const cv = document.createElement('canvas'); cv.width = cv.height = 128;
     carregarImagem(o.arquivo).then(img => {
       const x = cv.getContext('2d');
-      x.drawImage(c.tingivel && sel[c.id].cor ? tingir(img, sel[c.id].cor, 128) : img, 0, 0, 128, 128);
+      x.drawImage(tingeOpcao(c, o) && sel[c.id].cor ? tingir(img, sel[c.id].cor, 128) : img, 0, 0, 128, 128);
     }).catch(() => {});
     return cv;
   }
@@ -168,7 +169,8 @@
     c.opcoes.forEach(o => grade.append(el('button', { type: 'button', class: 'peca', 'aria-pressed': String(sel[c.id].opcao === o.id),
       onclick: () => { sel[c.id].opcao = o.id; mudou(); desenharPainel(); } }, miniatura(c, o), o.nome)));
     p.append(grade);
-    if (c.tingivel) {
+    const oSel = sel[c.id].opcao ? opcaoDe(c, sel[c.id].opcao) : null;
+    if (c.tingivel && !(oSel && oSel.tingivel === false)) {
       const cores = el('div', { class: 'cores' });
       (c.paleta || []).forEach(h => cores.append(el('button', { type: 'button', class: 'cor', style: 'background:' + h,
         'aria-label': 'Cor ' + h, 'aria-pressed': String(sel[c.id].cor === h),

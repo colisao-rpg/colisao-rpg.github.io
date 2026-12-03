@@ -1,15 +1,212 @@
 {
-  "versao": 2,
-  "tamanho": 512,
-  "provisorio": false,
-  "categorias": [
+ "versao": 3,
+ "tamanho": 512,
+ "provisorio": false,
+ "categorias": [
+  {
+   "id": "corpo",
+   "nome": "Corpo",
+   "z": 10,
+   "opcional": false,
+   "tingivel": true,
+   "paleta": [
+    "#f6dcc6",
+    "#e8bf9a",
+    "#d29e75",
+    "#b07a52",
+    "#8a5a38",
+    "#5e3c24",
+    "#9ad0a5",
+    "#9db4e8"
+   ],
+   "corPadrao": "#e8bf9a",
+   "padrao": "molde",
+   "opcoes": [
     {
-      "id": "corpo", "nome": "Corpo", "z": 10, "opcional": false, "tingivel": true,
-      "paleta": ["#f6dcc6", "#e8bf9a", "#d29e75", "#b07a52", "#8a5a38", "#5e3c24", "#9ad0a5", "#9db4e8"],
-      "corPadrao": "#e8bf9a", "padrao": "molde",
-      "opcoes": [
-        { "id": "molde", "nome": "Molde", "arquivo": "molde/corpo-molde.png" }
-      ]
+     "id": "molde",
+     "nome": "Molde",
+     "arquivo": "molde/corpo-molde.png"
     }
-  ]
+   ]
+  },
+  {
+   "id": "calca",
+   "nome": "Calça",
+   "z": 20,
+   "opcional": true,
+   "tingivel": true,
+   "paleta": [
+    "#6b7a4a",
+    "#556b2f",
+    "#4b5320",
+    "#78866b",
+    "#3d3d3d",
+    "#8b7d5a",
+    "#a39171",
+    "#2f3e4e"
+   ],
+   "corPadrao": "#556b2f",
+   "padrao": null,
+   "opcoes": [
+    {
+     "id": "combate",
+     "nome": "Combate",
+     "arquivo": "molde/calca-combate.png"
+    },
+    {
+     "id": "camuflada",
+     "nome": "Camuflada",
+     "arquivo": "molde/calca-camuflada.png",
+     "tingivel": false
+    },
+    {
+     "id": "bermuda",
+     "nome": "Bermuda",
+     "arquivo": "molde/calca-bermuda.png"
+    }
+   ]
+  },
+  {
+   "id": "botas",
+   "nome": "Botas",
+   "z": 25,
+   "opcional": true,
+   "tingivel": true,
+   "paleta": [
+    "#1f1b18",
+    "#3a2c20",
+    "#5a4430",
+    "#2f3a2a",
+    "#6b6b6b"
+   ],
+   "corPadrao": "#1f1b18",
+   "padrao": null,
+   "opcoes": [
+    {
+     "id": "coturno",
+     "nome": "Coturno",
+     "arquivo": "molde/botas-coturno.png"
+    },
+    {
+     "id": "cano-alto",
+     "nome": "Cano alto",
+     "arquivo": "molde/botas-cano-alto.png"
+    },
+    {
+     "id": "selva",
+     "nome": "Selva",
+     "arquivo": "molde/botas-selva.png"
+    }
+   ]
+  },
+  {
+   "id": "camisa",
+   "nome": "Camisa",
+   "z": 30,
+   "opcional": true,
+   "tingivel": true,
+   "paleta": [
+    "#6b7a4a",
+    "#556b2f",
+    "#4b5320",
+    "#78866b",
+    "#3d3d3d",
+    "#8b7d5a",
+    "#a39171",
+    "#2f3e4e"
+   ],
+   "corPadrao": "#6b7a4a",
+   "padrao": null,
+   "opcoes": [
+    {
+     "id": "camiseta",
+     "nome": "Camiseta",
+     "arquivo": "molde/camisa-camiseta.png"
+    },
+    {
+     "id": "gandola",
+     "nome": "Gandola camuflada",
+     "arquivo": "molde/camisa-gandola.png",
+     "tingivel": false
+    },
+    {
+     "id": "colete",
+     "nome": "Colete tático",
+     "arquivo": "molde/camisa-colete.png"
+    }
+   ]
+  },
+  {
+   "id": "cabelo",
+   "nome": "Cabelo",
+   "z": 40,
+   "opcional": true,
+   "tingivel": true,
+   "paleta": [
+    "#1c1410",
+    "#3b2a1e",
+    "#6b4a2e",
+    "#a67c52",
+    "#d8b878",
+    "#8a8a8a",
+    "#c9c9c9",
+    "#9a3b26"
+   ],
+   "corPadrao": "#3b2a1e",
+   "padrao": null,
+   "opcoes": [
+    {
+     "id": "raspado",
+     "nome": "Raspado",
+     "arquivo": "molde/cabelo-raspado.png"
+    },
+    {
+     "id": "militar",
+     "nome": "Militar",
+     "arquivo": "molde/cabelo-militar.png"
+    },
+    {
+     "id": "topete",
+     "nome": "Topete",
+     "arquivo": "molde/cabelo-topete.png"
+    }
+   ]
+  },
+  {
+   "id": "cabeca",
+   "nome": "Cabeça",
+   "z": 50,
+   "opcional": true,
+   "tingivel": true,
+   "paleta": [
+    "#6b7a4a",
+    "#556b2f",
+    "#4b5320",
+    "#78866b",
+    "#3d3d3d",
+    "#8b7d5a",
+    "#a39171",
+    "#2f3e4e"
+   ],
+   "corPadrao": "#556b2f",
+   "padrao": null,
+   "opcoes": [
+    {
+     "id": "capacete",
+     "nome": "Capacete",
+     "arquivo": "molde/cabeca-capacete.png"
+    },
+    {
+     "id": "boina",
+     "nome": "Boina",
+     "arquivo": "molde/cabeca-boina.png"
+    },
+    {
+     "id": "bone",
+     "nome": "Boné",
+     "arquivo": "molde/cabeca-bone.png"
+    }
+   ]
+  }
+ ]
 }
