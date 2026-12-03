@@ -70,12 +70,12 @@
         <div>
           <h3 style="margin:0 0 6px">Token da mesa</h3>
           <div class="acoes">
-            <a class="btn pequeno" id="tokenCriar" href="criador.html" hidden>Montar token</a>
+            <a class="btn pequeno" id="tokenCriar" href="criador.html">Montar token</a>
             <button type="button" class="btn vazado pequeno" id="tokenEscolher">Enviar imagem</button>
             <button type="button" class="btn perigo pequeno" id="tokenRemover">Usar a foto da ficha</button>
           </div>
           <input type="file" id="tokenFile" accept="image/jpeg,image/png,image/webp">
-          <p class="dica" id="tokenMsg">É a imagem que aparece na mesa (virtual), cortada em círculo. Monte no criador (a ficha precisa estar salva) ou envie uma imagem pronta. Sem token, a mesa usa a foto da ficha.</p>
+          <p class="dica" id="tokenMsg">É a imagem que aparece na mesa (virtual), cortada em círculo. O botão Montar token salva a ficha e abre o criador; ou envie uma imagem pronta. Sem token, a mesa usa a foto da ficha.</p>
         </div>
       </div>
     </section>
@@ -321,10 +321,21 @@
   }
   // Token da mesa: imagem própria; sem ela, a mesa usa a foto da ficha (aparece esmaecida aqui)
   let tokenAtual = null;
+  // Montar token: o botão sempre aparece. Em ficha nova, ou com edições não salvas,
+  // a ficha é salva primeiro e só então o criador abre (assim nada se perde).
   function mostrarCriar() {
     const a = $('#tokenCriar'); if (!a) return;
-    a.hidden = !id; if (id) a.href = 'criador.html?id=' + id;
+    a.href = id ? 'criador.html?id=' + id : 'criador.html';
   }
+  $('#tokenCriar').addEventListener('click', async ev => {
+    if (id && !sujo) return;   // ficha já salva: o link abre direto
+    ev.preventDefault();
+    if (!(S.personagem || '').trim()) { aviso('#tokenMsg', 'Dê um nome ao personagem para poder montar o token.', 'ruim'); $('#per').focus(); return; }
+    aviso('#tokenMsg', 'Salvando a ficha antes de abrir o criador…');
+    await salvar();
+    if (id && !sujo) location.href = 'criador.html?id=' + id;
+    else aviso('#tokenMsg', 'Não foi possível salvar a ficha. Veja a mensagem ao lado do botão Salvar.', 'ruim');
+  });
   function mostrarToken(src) {
     tokenAtual = src || null;
     const box = $('#tokenBox'); box.textContent = '';
