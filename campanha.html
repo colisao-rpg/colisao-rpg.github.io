@@ -144,6 +144,7 @@
     }
 
     const acoes = el('div', { class: 'acoes' });
+    acoes.append(el('a', { class: 'btn pequeno', href: 'mesa.html?id=' + c.id, text: 'Abrir mesa' }));
     if (jogador) {
       acoes.append(el('a', { class: 'btn pequeno', href: 'ficha.html?novo=1&campanha=' + c.id, text: 'Criar personagem nesta campanha' }));
     }

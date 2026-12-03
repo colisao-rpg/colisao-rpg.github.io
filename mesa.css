@@ -1,0 +1,119 @@
+/* =====================================================================
+   mesa.css — visual da mesa virtual (mesa.html)
+   Usa as cores e a fonte do estilo.css; aqui só o que é da mesa.
+   ===================================================================== */
+
+html, body.mesa { height: 100%; overflow: hidden; }
+body.mesa { min-height: 0; display: flex; flex-direction: column; overscroll-behavior: none; }
+
+.mesa-topo {
+  flex: none; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 8px 12px; background: var(--abismo-2); border-bottom: 1px solid var(--veio);
+}
+.mesa-topo .marca { font: 400 20px var(--f-display); color: var(--luz); text-decoration: none; letter-spacing: .06em; }
+.mesa-topo .quem { display: flex; align-items: center; gap: 8px; }
+.mesa-titulo { font: 400 15px var(--f-sigilo); color: var(--nevoa); letter-spacing: .04em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+
+/* barra de ferramentas */
+.mesa-barra {
+  flex: none; display: flex; gap: 6px; align-items: center; flex-wrap: wrap;
+  padding: 7px 10px; background: var(--casca); border-bottom: 1px solid var(--veio);
+}
+.mesa-barra .sep { width: 1px; align-self: stretch; background: var(--veio); margin: 0 4px; }
+.mesa-barra .btn { padding: 6px 10px; font-size: 14px; }
+.mesa-barra .btn.ligado { background: var(--violeta); color: var(--violeta-tinta); border-color: var(--violeta); }
+.mesa-barra .btn.vazado.ligado { background: var(--violeta-tinta); color: var(--violeta); border-color: var(--violeta); }
+
+/* área da mesa */
+.mesa-janela {
+  position: relative; flex: 1; min-height: 0; overflow: hidden; background: #07040d;
+  touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab;
+}
+.mesa-janela.ferr-regua, .mesa-janela.ferr-ping { cursor: crosshair; }
+.mesa-janela.arrastando { cursor: grabbing; }
+.mesa-palco { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; }
+.mesa-palco > img.mapa { display: block; max-width: none; pointer-events: none; -webkit-user-drag: none; }
+.mesa-grade { position: absolute; inset: 0; pointer-events: none; }
+
+/* peças */
+.token {
+  position: absolute; border-radius: 50%; border: 3px solid var(--cor, var(--violeta));
+  background: var(--cor, var(--violeta)); color: #120b1f; display: flex; align-items: center; justify-content: center;
+  font: 400 1em var(--f-display); box-shadow: 0 2px 8px rgba(0,0,0,.6); overflow: visible;
+  touch-action: none; cursor: default;
+}
+.token.movel { cursor: grab; }
+.token.movel.arrastando { cursor: grabbing; z-index: 50; box-shadow: 0 6px 16px rgba(0,0,0,.7); }
+.token.selecionado { outline: 3px solid var(--luz); outline-offset: 2px; }
+.token.oculto { opacity: .45; border-style: dashed; }
+.token .corpo { width: 100%; height: 100%; border-radius: 50%; overflow: hidden; display: flex; align-items: center; justify-content: center; pointer-events: none; }
+.token .corpo img { width: 100%; height: 100%; object-fit: cover; display: block; -webkit-user-drag: none; }
+.token .rotulo {
+  position: absolute; left: 50%; top: 100%; transform: translate(-50%, 2px); white-space: nowrap; pointer-events: none;
+  font: 400 var(--rot, 11px) var(--f-sigilo); letter-spacing: .04em; color: var(--luz); background: rgba(8,4,16,.82);
+  padding: .1em .5em; border-radius: .4em; max-width: 9em; overflow: hidden; text-overflow: ellipsis;
+}
+
+/* ping e régua */
+.ping {
+  position: absolute; width: 0; height: 0; pointer-events: none; z-index: 60;
+}
+.ping::before, .ping::after {
+  content: ""; position: absolute; left: 0; top: 0; border-radius: 50%; border: 4px solid var(--cor, var(--esporo));
+  transform: translate(-50%, -50%) scale(.1); opacity: .95; animation: ping-anda 1.4s ease-out forwards;
+  width: 120px; height: 120px;
+}
+.ping::after { animation-delay: .25s; }
+.ping span {
+  position: absolute; left: 0; top: 0; transform: translate(-50%, -150%); white-space: nowrap;
+  font: 400 22px var(--f-sigilo); color: var(--luz); background: rgba(8,4,16,.85); padding: 2px 10px; border-radius: 8px;
+  animation: ping-some 1.4s ease-out forwards;
+}
+@keyframes ping-anda { to { transform: translate(-50%, -50%) scale(1.6); opacity: 0; } }
+@keyframes ping-some { 0%, 70% { opacity: 1; } 100% { opacity: 0; } }
+.mesa-regua { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; z-index: 70; }
+
+/* avisos e painel da peça selecionada */
+.mesa-vazio {
+  position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 12px; text-align: center; padding: 24px; color: var(--nevoa); pointer-events: none;
+}
+.mesa-vazio .btn, .mesa-vazio a { pointer-events: auto; }
+.mesa-vazio.erro { color: var(--esporo); }
+.mesa-msg { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 80; max-width: 92%; pointer-events: none; }
+.mesa-msg .msg { background: rgba(8,4,16,.9); padding: 6px 12px; border-radius: 10px; margin: 0; text-align: center; }
+.mesa-msg .msg:empty { display: none; }
+
+.mesa-painel {
+  position: absolute; right: 10px; top: 10px; z-index: 90; width: min(270px, calc(100% - 20px));
+  background: var(--casca); border: 1px solid var(--veio-2); border-radius: 12px; padding: 12px 14px;
+  box-shadow: 0 8px 24px rgba(0,0,0,.6);
+}
+.mesa-painel { user-select: text; -webkit-user-select: text; touch-action: manipulation; cursor: default; }
+.mesa-painel h3 { margin: 0 0 8px; font-size: 18px; }
+.mesa-painel label { margin-top: 8px; font-size: 14px; }
+.mesa-painel .acoes { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+.mesa-painel input[type=color] { width: 100%; height: 34px; padding: 2px; background: var(--campo); border: 1px solid var(--veio); border-radius: 8px; }
+
+/* janelas (mapas / novo token) */
+dialog.mesa-dialogo {
+  background: var(--casca); color: var(--luz); border: 1px solid var(--veio-2); border-radius: 14px;
+  padding: 18px; width: min(460px, calc(100% - 24px)); max-height: 88vh; overflow: auto;
+}
+dialog.mesa-dialogo::backdrop { background: rgba(8,4,16,.75); }
+dialog.mesa-dialogo h3 { font: 400 21px var(--f-display); margin: 0 0 10px; }
+dialog.mesa-dialogo input[type=text], dialog.mesa-dialogo input[type=number], dialog.mesa-dialogo select { width: 100%; margin: 0 0 6px; }
+dialog.mesa-dialogo input[type=color] { width: 100%; height: 36px; padding: 2px; background: var(--campo); border: 1px solid var(--veio); border-radius: 8px; }
+dialog.mesa-dialogo .acoes { display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; margin-top: 14px; }
+dialog.mesa-dialogo .duas { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.lista-mapas { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 8px; }
+.lista-mapas li { display: flex; align-items: center; gap: 8px; border: 1px solid var(--veio); border-radius: 10px; padding: 8px 10px; background: var(--campo); }
+.lista-mapas li.ativo { border-color: var(--violeta); }
+.lista-mapas .nome { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lista-mapas .btn { padding: 5px 9px; font-size: 13px; }
+.mesa-dica { color: var(--nevoa); font-size: 14px; margin: 6px 0 0; }
+
+@media (max-width: 560px) {
+  .mesa-topo .marca { font-size: 17px; }
+  .mesa-barra .btn { padding: 6px 8px; font-size: 13px; }
+}

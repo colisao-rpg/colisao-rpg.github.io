@@ -1,0 +1,746 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Mesa — COLISÃO RPG</title>
+<link rel="icon" href="icone-32.png" type="image/png" sizes="32x32">
+<link rel="icon" href="icone-48.png" type="image/png" sizes="48x48">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#020107">
+<link rel="stylesheet" href="estilo.css?v=202611260100">
+<link rel="stylesheet" href="mesa.css?v=202612031100">
+</head>
+<body class="mesa">
+<!-- =====================================================================
+     mesa.html?id=NÚMERO_DA_CAMPANHA — mesa virtual 2D (visto de cima)
+     Mestre: envia mapas, escolhe o mapa ativo, ajusta a grade, cria peças
+             (tokens), move qualquer uma, esconde e apaga.
+     Jogador: vê o mapa ativo, cria e move só as próprias peças.
+     Todos: régua, ping, zoom (roda do mouse ou pinça) e arrastar o mapa.
+     Tempo real: Supabase Realtime. Tabelas novas "mesa_*" (mesa_tabelas.sql).
+     As regras de quem pode ver e mexer ficam no banco (RLS).
+     ===================================================================== -->
+<header class="mesa-topo">
+  <a class="marca" href="lobby.html">COLISÃO RPG</a>
+  <span class="mesa-titulo" id="titulo"></span>
+  <div class="quem"><span id="quem"></span><button type="button" class="btn vazado pequeno" id="sair">Sair</button></div>
+</header>
+<div class="mesa-barra" id="barra" hidden></div>
+<div class="mesa-janela" id="janela">
+  <div class="mesa-palco" id="palco" hidden></div>
+  <svg class="mesa-regua" id="regua" aria-hidden="true"></svg>
+  <div class="mesa-vazio" id="vazio"></div>
+  <div class="mesa-msg"><p class="msg" id="msg" role="status"></p></div>
+  <div id="painel"></div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="comum.js?v=202611260100"></script>
+<script>
+(async function () {
+  'use strict';
+  const ctx = await exigirLogin('#vazio');
+  if (!ctx) return;
+  montarTopo(ctx);
+  const EU = String(ctx.eu.id);
+  const BUCKET_MAPAS = 'mesa-mapas';
+  const MAPA_MAX = 20 * 1024 * 1024;      // 20 MB, igual ao limite do bucket
+  const MAPA_MAX_PIXELS = 64e6;           // imagens maiores que isso travam o navegador
+  const TIPOS = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif' };
+
+  const janela = $('#janela'), palco = $('#palco'), vazio = $('#vazio'), barra = $('#barra'), painel = $('#painel');
+  const svgRegua = $('#regua');
+
+  // ---------- estado ----------
+  let camp = null, souMestre = false;
+  let membros = [];                 // [{id, nome}] jogadores da campanha (sem o mestre)
+  let mapas = [], mapa = null;      // mapa = o ativo
+  const tokens = new Map();         // id -> linha de mesa_tokens
+  const elementos = new Map();      // id -> div do token
+  let selecionado = null;
+  let ferramenta = 'mover';         // mover | regua | ping
+  let imaGrade = true;              // encaixar na grade ao soltar
+  let mostrarGrade = true;
+  const vista = { tx: 0, ty: 0, k: 1 };
+  let canal = null;
+
+  // pedaços fixos dentro do palco
+  const imgMapa = el('img', { class: 'mapa', alt: 'Mapa', draggable: 'false' });
+  const divGrade = el('div', { class: 'mesa-grade' });
+  const camadaTokens = el('div', { class: 'mesa-tokens' });
+  palco.append(imgMapa, divGrade, camadaTokens);
+
+  // ---------- ajudantes ----------
+  function mesaErro(e) {
+    const m = (e && e.message) || String(e), c = e && e.code;
+    if (c === '42P01' || c === 'PGRST205' || /Could not find the table|relation .* does not exist|mesa_(mapas|tokens)/i.test(m))
+      return 'A mesa ainda não foi instalada no banco. Rode o mesa_tabelas.sql no SQL Editor do Supabase.';
+    if (/Bucket not found/i.test(m)) return 'O bucket de mapas não existe. Rode o mesa_tabelas.sql no SQL Editor do Supabase.';
+    if (/exceeded the maximum allowed size|too large/i.test(m)) return 'A imagem é grande demais (máximo 20 MB).';
+    return erroMsg(e);
+  }
+  const msg = (t, tipo) => aviso('#msg', t, tipo);
+  let msgTimer = null;
+  function msgTemp(t, tipo) { msg(t, tipo); clearTimeout(msgTimer); msgTimer = setTimeout(() => msg(''), 4500); }
+
+  function mostrarVazio(texto, erro, extra) {
+    vazio.textContent = '';
+    vazio.classList.toggle('erro', !!erro);
+    if (texto) vazio.append(el('p', { text: texto, style: 'max-width:46ch;margin:0' }));
+    if (extra) vazio.append(extra);
+    vazio.hidden = !texto;
+  }
+
+  // cor estável por jogador (para o ping)
+  function corDoNome(nome) {
+    let h = 0; for (const ch of String(nome)) h = (h * 31 + ch.charCodeAt(0)) % 360;
+    return 'hsl(' + h + ' 85% 66%)';
+  }
+  function corHex(nome) {
+    let h = 0; for (const ch of String(nome)) h = (h * 31 + ch.charCodeAt(0)) % 360;
+    const a = 0.85 * Math.min(0.66, 1 - 0.66);
+    const f = n => { const k = (n + h / 30) % 12; const c = 0.66 - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)); return Math.round(c * 255).toString(16).padStart(2, '0'); };
+    return '#' + f(0) + f(8) + f(4);
+  }
+  const nomeDe = id => (membros.find(m => m.id === String(id)) || {}).nome || '';
+  const podeMover = t => souMestre || (t.dono && String(t.dono) === EU);
+
+  // ---------- câmera ----------
+  function aplicarVista() { palco.style.transform = 'translate(' + vista.tx + 'px,' + vista.ty + 'px) scale(' + vista.k + ')'; }
+  function centralizar() {
+    if (!mapa) return;
+    const r = janela.getBoundingClientRect();
+    vista.k = Math.min(r.width / mapa.largura, r.height / mapa.altura) * 0.96;
+    vista.tx = (r.width - mapa.largura * vista.k) / 2;
+    vista.ty = (r.height - mapa.altura * vista.k) / 2;
+    aplicarVista();
+  }
+  function paraMundo(cx, cy) {
+    const r = janela.getBoundingClientRect();
+    return { x: (cx - r.left - vista.tx) / vista.k, y: (cy - r.top - vista.ty) / vista.k };
+  }
+  function zoomEm(cx, cy, novoK) {
+    const r = janela.getBoundingClientRect();
+    novoK = Math.max(0.05, Math.min(5, novoK));
+    const px = cx - r.left, py = cy - r.top;
+    const wx = (px - vista.tx) / vista.k, wy = (py - vista.ty) / vista.k;
+    vista.k = novoK; vista.tx = px - wx * novoK; vista.ty = py - wy * novoK;
+    aplicarVista();
+  }
+  janela.addEventListener('wheel', ev => {
+    if (!mapa) return;
+    ev.preventDefault();
+    zoomEm(ev.clientX, ev.clientY, vista.k * Math.exp(-ev.deltaY * 0.0015));
+  }, { passive: false });
+  window.addEventListener('resize', () => { if (mapa) aplicarVista(); });
+
+  // ---------- desenho do mapa e das peças ----------
+  function desenharMapa(reajustar) {
+    if (!mapa) { palco.hidden = true; return; }
+    palco.hidden = false;
+    palco.style.width = mapa.largura + 'px';
+    palco.style.height = mapa.altura + 'px';
+    if (imgMapa.getAttribute('src') !== mapa.imagem_url) imgMapa.src = mapa.imagem_url;
+    imgMapa.width = mapa.largura; imgMapa.height = mapa.altura;
+    const g = mapa.grade;
+    divGrade.style.backgroundImage =
+      'linear-gradient(to right, rgba(255,255,255,.24) 2px, transparent 2px),' +
+      'linear-gradient(to bottom, rgba(255,255,255,.24) 2px, transparent 2px)';
+    divGrade.style.backgroundSize = g + 'px ' + g + 'px';
+    divGrade.style.display = mostrarGrade ? '' : 'none';
+    if (reajustar) centralizar();
+  }
+
+  function posicionar(t, e) {
+    const g = mapa.grade, s = t.tamanho * g;
+    e.style.left = (t.x * g) + 'px'; e.style.top = (t.y * g) + 'px';
+    e.style.width = s + 'px'; e.style.height = s + 'px';
+    e.style.fontSize = (s * 0.42) + 'px';
+    e.style.setProperty('--rot', Math.max(11, s * 0.17) + 'px');
+  }
+
+  function desenharToken(t) {
+    if (!mapa) return;
+    let e = elementos.get(t.id);
+    if (!e) {
+      e = el('div', { class: 'token', 'data-id': t.id });
+      elementos.set(t.id, e);
+      camadaTokens.append(e);
+    }
+    e.style.setProperty('--cor', t.cor);
+    e.classList.toggle('movel', !!podeMover(t));
+    e.classList.toggle('oculto', !!t.oculto);
+    e.classList.toggle('selecionado', selecionado === t.id);
+    // conteúdo só é refeito se mudou
+    const chave = (t.imagem_url || '') + '|' + t.nome;
+    if (e.dataset.chave !== chave) {
+      e.dataset.chave = chave;
+      e.textContent = '';
+      const corpo = el('div', { class: 'corpo' });
+      if (t.imagem_url) corpo.append(el('img', { src: t.imagem_url, alt: '', draggable: 'false' }));
+      else corpo.textContent = iniciais(t.nome);
+      e.append(corpo, el('span', { class: 'rotulo', text: t.nome }));
+    }
+    e.title = t.nome + (t.dono ? ' (' + (nomeDe(t.dono) || 'jogador') + ')' : '');
+    posicionar(t, e);
+  }
+
+  function desenharTokens() {
+    for (const [id, e] of elementos) if (!tokens.has(id)) { e.remove(); elementos.delete(id); }
+    tokens.forEach(desenharToken);
+  }
+
+  // ---------- carregar dados ----------
+  async function carregarMapas() {
+    const r = await sb.from('mesa_mapas').select('*').eq('campanha_id', String(camp.id)).order('criado_em');
+    if (r.error) throw r.error;
+    mapas = r.data;
+    mapa = mapas.find(m => m.ativo) || null;
+  }
+  async function carregarTokens() {
+    tokens.clear();
+    if (!mapa) return;
+    const r = await sb.from('mesa_tokens').select('*').eq('mapa_id', mapa.id);
+    if (r.error) throw r.error;
+    r.data.forEach(t => tokens.set(t.id, t));
+  }
+
+  async function recarregar() {
+    const antigo = mapa && mapa.id, antigaImg = mapa && mapa.imagem_url;
+    await carregarMapas();
+    await carregarTokens();
+    const trocou = (mapa && mapa.id) !== antigo;
+    if (trocou) { mostrarGrade = mapa ? mapa.mostrar_grade : true; selecionado = null; }
+    desenharMapa(trocou || (mapa && mapa.imagem_url !== antigaImg));
+    if (selecionado && !tokens.has(selecionado)) selecionado = null;
+    desenharTokens();
+    desenharPainel();
+    desenharBarra();
+    if (mapa) mostrarVazio('');
+    else if (souMestre) mostrarVazio(mapas.length ? 'Nenhum mapa está ativo. Abra Mapas e ative um.' : 'Ainda não há mapas. Abra Mapas para enviar o primeiro.',
+      false, el('button', { type: 'button', class: 'btn', text: 'Mapas', onclick: dialogoMapas }));
+    else mostrarVazio('O mestre ainda não abriu um mapa. Esta tela atualiza sozinha quando ele abrir.');
+  }
+  // reloads em fila: nunca dois ao mesmo tempo, e agrupa pedidos seguidos
+  let fila = Promise.resolve(), agendado = null;
+  function recarregarAgendado() {
+    clearTimeout(agendado);
+    agendado = setTimeout(() => {
+      fila = fila.then(recarregar).catch(e => msgTemp(mesaErro(e), 'ruim'));
+    }, 150);
+  }
+
+  // ---------- tempo real ----------
+  let jaConectou = false;
+  function conectar() {
+    canal = sb.channel('mesa-' + camp.id, { config: { broadcast: { self: true } } })
+      .on('broadcast', { event: 'ping' }, ({ payload }) => mostrarPing(payload))
+      .on('broadcast', { event: 'mover' }, ({ payload }) => moverRemoto(payload))
+      .on('broadcast', { event: 'recarregar' }, () => recarregarAgendado())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'mesa_tokens', filter: 'campanha_id=eq.' + camp.id }, aoMudarToken)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'mesa_mapas', filter: 'campanha_id=eq.' + camp.id }, recarregarAgendado)
+      .subscribe(status => {
+        if (status === 'SUBSCRIBED') { if (jaConectou) { recarregarAgendado(); msgTemp('Reconectado.', 'bom'); } jaConectou = true; }
+        else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') msgTemp('A conexão em tempo real caiu. Tentando de novo…', 'ruim');
+      });
+  }
+  const enviar = (evento, payload) => { if (canal) canal.send({ type: 'broadcast', event: evento, payload }); };
+
+  function aoMudarToken(p) {
+    if (p.eventType === 'DELETE') {
+      const id = p.old && p.old.id;
+      if (id && tokens.delete(id)) { if (selecionado === id) selecionado = null; desenharTokens(); desenharPainel(); }
+      return;
+    }
+    const t = p.new;
+    if (!t || !mapa || t.mapa_id !== mapa.id) return;
+    if (modo && modo.tipo === 'token' && modo.id === t.id) return;   // estou arrastando esta peça
+    tokens.set(t.id, t);
+    desenharToken(t);
+    if (selecionado === t.id) desenharPainel();
+  }
+  function moverRemoto(p) {
+    if (!p || p.de === EU || !mapa || p.mapa !== mapa.id) return;
+    const t = tokens.get(p.id);
+    if (!t || (modo && modo.tipo === 'token' && modo.id === p.id)) return;
+    t.x = p.x; t.y = p.y;
+    const e = elementos.get(t.id);
+    if (e) posicionar(t, e);
+  }
+
+  // ---------- ping ----------
+  function mostrarPing(p) {
+    if (!p || !mapa || p.mapa !== mapa.id) return;
+    const e = el('div', { class: 'ping' }, el('span', { text: p.nome || '' }));
+    e.style.left = p.x + 'px'; e.style.top = p.y + 'px'; e.style.setProperty('--cor', p.cor);
+    // o ping cresce com a vista para continuar legível
+    e.style.transform = 'scale(' + (1 / Math.max(0.3, Math.min(vista.k, 2))) + ')';
+    palco.append(e);
+    setTimeout(() => e.remove(), 1600);
+  }
+  function fazerPing(w) {
+    if (!mapa) return;
+    enviar('ping', { mapa: mapa.id, x: w.x, y: w.y, nome: ctx.eu.nome, cor: corDoNome(ctx.eu.nome) });
+  }
+
+  // ---------- seleção ----------
+  function selecionar(id) {
+    if (selecionado === id) return;
+    selecionado = id;
+    elementos.forEach((e, k) => e.classList.toggle('selecionado', k === id));
+    desenharPainel();
+  }
+
+  // ---------- mouse, toque e pinça ----------
+  const ponteiros = new Map();
+  let modo = null, ultimoEnvio = 0;
+
+  function limitar(t, x, y) {
+    const maxX = Math.max(0, mapa.largura / mapa.grade - t.tamanho), maxY = Math.max(0, mapa.altura / mapa.grade - t.tamanho);
+    return { x: Math.min(Math.max(x, 0), maxX), y: Math.min(Math.max(y, 0), maxY) };
+  }
+  function encaixar(t, x, y) {
+    const passo = t.tamanho < 1 ? 0.5 : 1;
+    return limitar(t, Math.round(x / passo) * passo, Math.round(y / passo) * passo);
+  }
+
+  function desenharRegua(a, b) {
+    svgRegua.textContent = '';
+    if (!a || !b) return;
+    const NS = 'http://www.w3.org/2000/svg';
+    const mk = (tag, at) => { const n = document.createElementNS(NS, tag); for (const k in at) n.setAttribute(k, at[k]); return n; };
+    const dist = Math.hypot(b.mx - a.mx, b.my - a.my) / mapa.grade;
+    const casas = Math.round(dist * 2) / 2;
+    svgRegua.append(
+      mk('line', { x1: a.sx, y1: a.sy, x2: b.sx, y2: b.sy, stroke: '#ff5fa2', 'stroke-width': 3, 'stroke-dasharray': '8 6', 'stroke-linecap': 'round' }),
+      mk('circle', { cx: a.sx, cy: a.sy, r: 6, fill: '#ff5fa2' }),
+      mk('circle', { cx: b.sx, cy: b.sy, r: 6, fill: '#ff5fa2' }));
+    const txt = mk('text', { x: (a.sx + b.sx) / 2, y: (a.sy + b.sy) / 2 - 12, 'text-anchor': 'middle', fill: '#eee8fa',
+      'font-size': 20, 'font-family': 'Nocturna Serif, Georgia, serif', 'paint-order': 'stroke', stroke: '#07040d', 'stroke-width': 5 });
+    txt.textContent = casas + (casas === 1 ? ' casa' : ' casas');
+    svgRegua.append(txt);
+  }
+  function pontoRegua(ev) {
+    const r = janela.getBoundingClientRect(), w = paraMundo(ev.clientX, ev.clientY);
+    return { sx: ev.clientX - r.left, sy: ev.clientY - r.top, mx: w.x, my: w.y };
+  }
+
+  function cancelarModo() {
+    if (modo && modo.tipo === 'token') {
+      const e = elementos.get(modo.id), t = tokens.get(modo.id);
+      if (e) e.classList.remove('arrastando');
+      if (t && e) { t.x = modo.x0; t.y = modo.y0; posicionar(t, e); }
+    }
+    desenharRegua();
+    janela.classList.remove('arrastando');
+    modo = null;
+  }
+
+  janela.addEventListener('pointerdown', ev => {
+    if (ev.target.closest('.mesa-painel, .mesa-vazio .btn, .mesa-vazio a')) return;
+    if (ev.pointerType === 'mouse' && ev.button !== 0 && ev.button !== 1) return;
+    if (!mapa) return;
+    try { janela.setPointerCapture(ev.pointerId); } catch (e) {}
+    ponteiros.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+    if (ev.button === 1) ev.preventDefault();
+
+    if (ponteiros.size === 2) {                      // dois dedos: pinça
+      cancelarModo();
+      const [a, b] = [...ponteiros.values()], r = janela.getBoundingClientRect();
+      const cx = (a.x + b.x) / 2, cy = (a.y + b.y) / 2;
+      modo = { tipo: 'pinca', d0: Math.hypot(a.x - b.x, a.y - b.y) || 1, k0: vista.k,
+        wx: (cx - r.left - vista.tx) / vista.k, wy: (cy - r.top - vista.ty) / vista.k };
+      return;
+    }
+    if (ponteiros.size > 2) return;
+
+    const tEl = ev.target.closest('.token'), t = tEl ? tokens.get(tEl.dataset.id) : null;
+    const w = paraMundo(ev.clientX, ev.clientY);
+
+    if (ferramenta === 'ping' || (ev.altKey && !t)) { fazerPing(w); modo = { tipo: 'nada' }; return; }
+    if (ferramenta === 'regua') { modo = { tipo: 'regua', a: pontoRegua(ev) }; desenharRegua(modo.a, modo.a); return; }
+
+    if (t) {
+      selecionar(t.id);
+      if (podeMover(t)) {
+        modo = { tipo: 'token', id: t.id, x0: t.x, y0: t.y, w0: w, mexeu: false, px: ev.clientX, py: ev.clientY };
+        elementos.get(t.id).classList.add('arrastando');
+        return;
+      }
+    } else selecionar(null);
+    modo = { tipo: 'pan', x0: ev.clientX, y0: ev.clientY, tx0: vista.tx, ty0: vista.ty };
+    janela.classList.add('arrastando');
+  });
+
+  janela.addEventListener('pointermove', ev => {
+    if (!ponteiros.has(ev.pointerId)) return;
+    ponteiros.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+    if (!modo) return;
+    if (modo.tipo === 'pinca') {
+      if (ponteiros.size < 2) return;
+      const [a, b] = [...ponteiros.values()], r = janela.getBoundingClientRect();
+      const cx = (a.x + b.x) / 2 - r.left, cy = (a.y + b.y) / 2 - r.top;
+      const k = Math.max(0.05, Math.min(5, modo.k0 * (Math.hypot(a.x - b.x, a.y - b.y) / modo.d0)));
+      vista.k = k; vista.tx = cx - modo.wx * k; vista.ty = cy - modo.wy * k;
+      aplicarVista();
+    } else if (modo.tipo === 'pan') {
+      vista.tx = modo.tx0 + (ev.clientX - modo.x0); vista.ty = modo.ty0 + (ev.clientY - modo.y0);
+      aplicarVista();
+    } else if (modo.tipo === 'regua') {
+      desenharRegua(modo.a, pontoRegua(ev));
+    } else if (modo.tipo === 'token') {
+      if (!modo.mexeu && Math.hypot(ev.clientX - modo.px, ev.clientY - modo.py) < 4) return;   // ainda é um clique
+      modo.mexeu = true;
+      const t = tokens.get(modo.id); if (!t) return;
+      const w = paraMundo(ev.clientX, ev.clientY), g = mapa.grade;
+      const p = limitar(t, modo.x0 + (w.x - modo.w0.x) / g, modo.y0 + (w.y - modo.w0.y) / g);
+      t.x = p.x; t.y = p.y;
+      posicionar(t, elementos.get(t.id));
+      const agora = performance.now();
+      if (agora - ultimoEnvio > 45) { ultimoEnvio = agora; enviar('mover', { de: EU, mapa: mapa.id, id: t.id, x: t.x, y: t.y }); }
+    }
+  });
+
+  async function soltar(ev) {
+    if (!ponteiros.has(ev.pointerId)) return;
+    ponteiros.delete(ev.pointerId);
+    const m = modo;
+    if (m && m.tipo === 'pinca') { if (ponteiros.size < 2) modo = null; return; }
+    if (ponteiros.size > 0) return;
+    modo = null;
+    janela.classList.remove('arrastando');
+    if (!m) return;
+    if (m.tipo === 'regua') { desenharRegua(); return; }
+    if (m.tipo !== 'token') return;
+    const t = tokens.get(m.id), e = elementos.get(m.id);
+    if (e) e.classList.remove('arrastando');
+    if (!t || !m.mexeu) return;
+    const p = imaGrade ? encaixar(t, t.x, t.y) : limitar(t, t.x, t.y);
+    t.x = p.x; t.y = p.y;
+    posicionar(t, e);
+    enviar('mover', { de: EU, mapa: mapa.id, id: t.id, x: t.x, y: t.y });
+    const r = await sb.from('mesa_tokens').update({ x: t.x, y: t.y }).eq('id', t.id).select('id');
+    if (r.error || !r.data || !r.data.length) {
+      msgTemp(r.error ? mesaErro(r.error) : 'Você não pode mover esta peça.', 'ruim');
+      t.x = m.x0; t.y = m.y0; posicionar(t, e);
+      enviar('mover', { de: EU, mapa: mapa.id, id: t.id, x: t.x, y: t.y });
+    }
+  }
+  janela.addEventListener('pointerup', soltar);
+  janela.addEventListener('pointercancel', soltar);
+  janela.addEventListener('contextmenu', ev => ev.preventDefault());
+
+  document.addEventListener('keydown', ev => {
+    if (/^(INPUT|SELECT|TEXTAREA)$/.test((ev.target.tagName || ''))) return;
+    if (document.querySelector('dialog[open]')) return;
+    if (ev.key === 'Escape') selecionar(null);
+    if ((ev.key === 'Delete' || ev.key === 'Backspace') && selecionado) {
+      const t = tokens.get(selecionado); if (t && podeMover(t)) { ev.preventDefault(); removerToken(t); }
+    }
+  });
+
+  // ---------- ações em peças ----------
+  async function mudarToken(t, campos) {
+    const r = await sb.from('mesa_tokens').update(campos).eq('id', t.id).select().maybeSingle();
+    if (r.error) { msgTemp(mesaErro(r.error), 'ruim'); return false; }
+    if (!r.data) { msgTemp('Você não pode alterar esta peça.', 'ruim'); return false; }
+    Object.assign(t, r.data);
+    desenharToken(t);
+    if ('oculto' in campos) enviar('recarregar', {});   // quem não vê mais a peça não recebe o evento do banco
+    return true;
+  }
+  async function removerToken(t) {
+    const ok = await confirmarExclusao({ titulo: 'Remover ' + t.nome + '?', texto: 'A peça some da mesa para todos. A ficha do personagem não é afetada.', rotulo: 'Remover peça' });
+    if (!ok) return;
+    const r = await sb.from('mesa_tokens').delete().eq('id', t.id).select('id');
+    if (r.error) { msgTemp(mesaErro(r.error), 'ruim'); return; }
+    if (!r.data || !r.data.length) { msgTemp('Você não pode remover esta peça.', 'ruim'); return; }
+    tokens.delete(t.id); if (selecionado === t.id) selecionado = null;
+    desenharTokens(); desenharPainel();
+  }
+
+  // ---------- painel da peça selecionada ----------
+  function desenharPainel() {
+    painel.textContent = '';
+    const t = selecionado && tokens.get(selecionado);
+    if (!t) return;
+    const dono = t.dono ? (nomeDe(t.dono) || 'jogador') : 'só o mestre';
+    const fechar = el('button', { type: 'button', class: 'btn vazado pequeno', text: 'Fechar', onclick: () => selecionar(null) });
+    const caixa = el('div', { class: 'mesa-painel' });
+    if (!souMestre) {
+      caixa.append(el('h3', { text: t.nome }), el('p', { class: 'mesa-dica', text: 'Dono: ' + dono }));
+      const acoes = el('div', { class: 'acoes' }, fechar);
+      if (podeMover(t)) acoes.prepend(el('button', { type: 'button', class: 'btn perigo pequeno', text: 'Remover', onclick: () => removerToken(t) }));
+      caixa.append(acoes);
+    } else {
+      const nome = el('input', { type: 'text', id: 'pNome', maxlength: '40', value: t.nome });
+      nome.addEventListener('change', async () => {
+        const n = nome.value.trim();
+        if (!n) { nome.value = t.nome; return; }
+        if (n !== t.nome) await mudarToken(t, { nome: n });
+      });
+      const cor = el('input', { type: 'color', id: 'pCor', value: t.cor });
+      cor.addEventListener('change', () => mudarToken(t, { cor: cor.value }));
+      const tam = el('select', { id: 'pTam' }, [0.5, 1, 2, 3, 4].map(v => el('option', { value: v, text: v + (v === 1 ? ' casa' : ' casas') })));
+      tam.value = String(t.tamanho);
+      tam.addEventListener('change', async () => { await mudarToken(t, { tamanho: +tam.value }); const p = limitar(t, t.x, t.y); if (p.x !== t.x || p.y !== t.y) { await mudarToken(t, p); } });
+      const donoSel = el('select', { id: 'pDono' }, el('option', { value: '', text: 'Só o mestre' }),
+        membros.map(m => el('option', { value: m.id, text: m.nome })));
+      donoSel.value = t.dono || '';
+      donoSel.addEventListener('change', () => mudarToken(t, { dono: donoSel.value || null }));
+      const ocultar = el('button', { type: 'button', class: 'btn vazado pequeno', text: t.oculto ? 'Mostrar aos jogadores' : 'Esconder dos jogadores',
+        onclick: () => mudarToken(t, { oculto: !t.oculto }).then(desenharPainel) });
+      caixa.append(el('h3', { text: 'Peça' }),
+        el('label', { for: 'pNome', text: 'Nome' }), nome,
+        el('label', { for: 'pCor', text: 'Cor' }), cor,
+        el('label', { for: 'pTam', text: 'Tamanho' }), tam,
+        el('label', { for: 'pDono', text: 'Quem move' }), donoSel,
+        el('div', { class: 'acoes' }, ocultar,
+          el('button', { type: 'button', class: 'btn perigo pequeno', text: 'Remover', onclick: () => removerToken(t) }), fechar));
+    }
+    painel.append(caixa);
+  }
+
+  // ---------- barra de ferramentas ----------
+  function desenharBarra() {
+    barra.textContent = '';
+    barra.hidden = false;
+    const ferr = (id, rotulo, dica) => el('button', { type: 'button', class: 'btn vazado' + (ferramenta === id ? ' ligado' : ''), text: rotulo, title: dica,
+      onclick: () => { ferramenta = id; janela.classList.toggle('ferr-regua', id === 'regua'); janela.classList.toggle('ferr-ping', id === 'ping'); desenharBarra(); } });
+    const alterna = (rotulo, ligado, dica, fn) => el('button', { type: 'button', class: 'btn vazado' + (ligado ? ' ligado' : ''), text: rotulo, title: dica, onclick: fn });
+    barra.append(
+      ferr('mover', 'Mover', 'Arrastar o mapa e as peças'),
+      ferr('regua', 'Régua', 'Arraste no mapa para medir em casas'),
+      ferr('ping', 'Ping', 'Toque no mapa para chamar a atenção de todos (Alt + clique também)'),
+      el('span', { class: 'sep' }),
+      alterna('Grade', mostrarGrade, 'Mostrar ou esconder a grade (só para você)', () => { mostrarGrade = !mostrarGrade; divGrade.style.display = mostrarGrade ? '' : 'none'; desenharBarra(); }),
+      alterna('Encaixar', imaGrade, 'Encaixar as peças na grade ao soltar', () => { imaGrade = !imaGrade; desenharBarra(); }),
+      el('button', { type: 'button', class: 'btn vazado', text: 'Centralizar', onclick: centralizar }),
+      el('span', { class: 'sep' }));
+    if (mapa) barra.append(el('button', { type: 'button', class: 'btn', text: souMestre ? '+ Peça' : '+ Minha peça', onclick: dialogoToken }));
+    if (souMestre) barra.append(el('button', { type: 'button', class: 'btn vazado', text: 'Mapas', onclick: dialogoMapas }));
+  }
+
+  // ---------- janelas ----------
+  function abrirDialogo(...filhos) {
+    const d = el('dialog', { class: 'mesa-dialogo' }, ...filhos);
+    d.addEventListener('click', ev => { if (ev.target === d) d.close(); });
+    d.addEventListener('close', () => d.remove());
+    document.body.append(d);
+    d.showModal();
+    return d;
+  }
+
+  async function dialogoToken() {
+    if (!mapa) return;
+    let fichas = [];
+    try {
+      const r = await sb.from('personagens').select('id,nome,foto_url,jogador_id').eq('campanha_id', camp.id).order('nome');
+      if (!r.error) fichas = r.data.filter(p => souMestre || String(p.jogador_id) === EU);
+    } catch (e) { /* sem ficha: a peça é avulsa */ }
+
+    const aviso1 = el('p', { class: 'msg', role: 'status' });
+    const selFicha = el('select', { id: 'nFicha' }, el('option', { value: '', text: 'Peça avulsa (sem ficha)' }),
+      fichas.map(f => el('option', { value: f.id, text: f.nome })));
+    const nome = el('input', { type: 'text', id: 'nNome', maxlength: '40', placeholder: 'Nome da peça', required: '' });
+    const cor = el('input', { type: 'color', id: 'nCor', value: corHex(ctx.eu.nome) });
+    const tam = el('select', { id: 'nTam' }, [0.5, 1, 2, 3, 4].map(v => el('option', { value: v, text: v + (v === 1 ? ' casa' : ' casas') })));
+    tam.value = '1';
+    const donoSel = souMestre ? el('select', { id: 'nDono' }, el('option', { value: '', text: 'Só o mestre' }),
+      membros.map(m => el('option', { value: m.id, text: m.nome }))) : null;
+    selFicha.addEventListener('change', () => {
+      const f = fichas.find(x => String(x.id) === selFicha.value);
+      if (!f) return;
+      nome.value = f.nome;
+      if (donoSel && membros.some(m => m.id === String(f.jogador_id))) donoSel.value = String(f.jogador_id);
+    });
+    const bCancelar = el('button', { type: 'button', class: 'btn vazado', text: 'Cancelar' });
+    const bCriar = el('button', { type: 'submit', class: 'btn', text: 'Colocar na mesa' });
+    const form = el('form', { method: 'dialog' },
+      el('h3', { text: souMestre ? 'Nova peça' : 'Minha peça' }),
+      el('label', { for: 'nFicha', text: 'Ficha' }), selFicha,
+      el('label', { for: 'nNome', text: 'Nome' }), nome,
+      el('div', { class: 'duas' },
+        el('div', {}, el('label', { for: 'nCor', text: 'Cor' }), cor),
+        el('div', {}, el('label', { for: 'nTam', text: 'Tamanho' }), tam)),
+      donoSel ? el('label', { for: 'nDono', text: 'Quem move' }) : null, donoSel,
+      aviso1, el('div', { class: 'acoes' }, bCancelar, bCriar));
+    const d = abrirDialogo(form);
+    bCancelar.addEventListener('click', () => d.close());
+    nome.focus();
+
+    form.addEventListener('submit', async ev => {
+      ev.preventDefault();
+      const n = nome.value.trim();
+      if (!n) { aviso(aviso1, 'Dê um nome à peça.', 'ruim'); return; }
+      const f = fichas.find(x => String(x.id) === selFicha.value);
+      // coloca no centro do que está na tela
+      const r0 = janela.getBoundingClientRect(), c = paraMundo(r0.left + r0.width / 2, r0.top + r0.height / 2);
+      const tamanho = +tam.value;
+      const base = { x: Math.floor(c.x / mapa.grade), y: Math.floor(c.y / mapa.grade), tamanho };
+      const pos = limitar(base, base.x, base.y);
+      const linha = {
+        mapa_id: mapa.id, campanha_id: String(camp.id), nome: n, cor: cor.value, tamanho,
+        x: pos.x, y: pos.y,
+        imagem_url: f && f.foto_url ? f.foto_url : null,
+        personagem_id: f ? String(f.id) : null,
+        dono: souMestre ? (donoSel.value || null) : EU,
+        oculto: false
+      };
+      bCriar.disabled = true;
+      const r = await sb.from('mesa_tokens').insert(linha).select().single();
+      bCriar.disabled = false;
+      if (r.error) { aviso(aviso1, mesaErro(r.error), 'ruim'); return; }
+      tokens.set(r.data.id, r.data);
+      selecionado = r.data.id;
+      desenharTokens(); desenharPainel();
+      d.close();
+    });
+  }
+
+  function medirImagem(arquivo) {
+    return new Promise((ok, falha) => {
+      const url = URL.createObjectURL(arquivo), img = new Image();
+      img.onload = () => { URL.revokeObjectURL(url); ok({ largura: img.naturalWidth, altura: img.naturalHeight }); };
+      img.onerror = () => { URL.revokeObjectURL(url); falha(new Error('Não foi possível ler essa imagem.')); };
+      img.src = url;
+    });
+  }
+  const caminhoDoMapa = url => {
+    const k = '/object/public/' + BUCKET_MAPAS + '/', i = (url || '').indexOf(k);
+    return i < 0 ? null : decodeURIComponent(url.slice(i + k.length).split('?')[0]);
+  };
+
+  async function enviarMapa(arquivo, nome, grade) {
+    if (!TIPOS[arquivo.type]) throw new Error('Use uma imagem PNG, JPG, WEBP ou GIF.');
+    if (arquivo.size > MAPA_MAX) throw new Error('A imagem é grande demais (máximo 20 MB).');
+    const dim = await medirImagem(arquivo);
+    if (dim.largura * dim.altura > MAPA_MAX_PIXELS) throw new Error('A imagem tem pixels demais (máximo cerca de 8000 × 8000).');
+    const caminho = camp.id + '/' + crypto.randomUUID() + '.' + TIPOS[arquivo.type];
+    const up = await sb.storage.from(BUCKET_MAPAS).upload(caminho, arquivo, { contentType: arquivo.type, cacheControl: '31536000' });
+    if (up.error) throw up.error;
+    const url = sb.storage.from(BUCKET_MAPAS).getPublicUrl(caminho).data.publicUrl;
+    const des = await sb.from('mesa_mapas').update({ ativo: false }).eq('campanha_id', String(camp.id)).eq('ativo', true);
+    if (des.error) { await sb.storage.from(BUCKET_MAPAS).remove([caminho]); throw des.error; }
+    const ins = await sb.from('mesa_mapas').insert({
+      campanha_id: String(camp.id), nome, imagem_url: url, largura: dim.largura, altura: dim.altura, grade, ativo: true
+    });
+    if (ins.error) { await sb.storage.from(BUCKET_MAPAS).remove([caminho]); throw ins.error; }
+    enviar('recarregar', {});
+  }
+
+  function dialogoMapas() {
+    if (!souMestre) return;
+    const corpo = el('div');
+    const aviso2 = el('p', { class: 'msg', role: 'status' });
+    let d;
+
+    function lista() {
+      corpo.textContent = '';
+      const ul = el('ul', { class: 'lista-mapas' });
+      mapas.forEach(m => {
+        const li = el('li', { class: m.ativo ? 'ativo' : '' }, el('span', { class: 'nome', text: m.nome + (m.ativo ? ' (ativo)' : '') }));
+        if (!m.ativo) li.append(el('button', { type: 'button', class: 'btn pequeno', text: 'Ativar', onclick: () => ativar(m) }));
+        li.append(el('button', { type: 'button', class: 'btn perigo pequeno', text: 'Excluir', onclick: () => excluir(m) }));
+        ul.append(li);
+      });
+      if (!mapas.length) ul.append(el('li', {}, el('span', { class: 'nome', text: 'Nenhum mapa ainda' })));
+      corpo.append(ul);
+
+      if (mapa) {
+        const g = el('input', { type: 'number', id: 'mGrade', min: '10', max: '400', step: '1', value: mapa.grade });
+        const mostrar = el('input', { type: 'checkbox', id: 'mMostrar' }); mostrar.checked = mapa.mostrar_grade;
+        corpo.append(el('h3', { text: 'Grade do mapa ativo', style: 'font-size:18px;margin-top:6px' }),
+          el('label', { for: 'mGrade', text: 'Tamanho de uma casa (pixels da imagem)' }), g,
+          el('label', { for: 'mMostrar', style: 'display:flex;gap:8px;align-items:center;margin-top:6px' }, mostrar, 'Mostrar a grade para os jogadores'),
+          el('div', { class: 'acoes' }, el('button', { type: 'button', class: 'btn pequeno', text: 'Aplicar grade', onclick: async () => {
+            const v = Math.round(+g.value);
+            if (!(v >= 10 && v <= 400)) { aviso(aviso2, 'A casa deve ter entre 10 e 400 pixels.', 'ruim'); return; }
+            const r = await sb.from('mesa_mapas').update({ grade: v, mostrar_grade: mostrar.checked }).eq('id', mapa.id);
+            if (r.error) { aviso(aviso2, mesaErro(r.error), 'ruim'); return; }
+            enviar('recarregar', {}); await recarregar(); lista(); aviso(aviso2, 'Grade atualizada.', 'bom');
+          } })));
+      }
+
+      const arq = el('input', { type: 'file', id: 'mArq', accept: 'image/png,image/jpeg,image/webp,image/gif' });
+      const nome = el('input', { type: 'text', id: 'mNome', maxlength: '80', placeholder: 'Nome do mapa' });
+      const grade = el('input', { type: 'number', id: 'mGradeNova', min: '10', max: '400', value: '70' });
+      const bEnviar = el('button', { type: 'button', class: 'btn pequeno', text: 'Enviar e ativar' });
+      arq.addEventListener('change', () => { if (arq.files[0] && !nome.value.trim()) nome.value = arq.files[0].name.replace(/\.[^.]+$/, '').slice(0, 80); });
+      bEnviar.addEventListener('click', async () => {
+        const f = arq.files[0], n = nome.value.trim(), gr = Math.round(+grade.value);
+        if (!f) { aviso(aviso2, 'Escolha uma imagem.', 'ruim'); return; }
+        if (!n) { aviso(aviso2, 'Dê um nome ao mapa.', 'ruim'); return; }
+        if (!(gr >= 10 && gr <= 400)) { aviso(aviso2, 'A casa deve ter entre 10 e 400 pixels.', 'ruim'); return; }
+        bEnviar.disabled = true; aviso(aviso2, 'Enviando…');
+        try { await enviarMapa(f, n, gr); await recarregar(); lista(); aviso(aviso2, 'Mapa enviado e ativado.', 'bom'); }
+        catch (e) { aviso(aviso2, mesaErro(e), 'ruim'); }
+        bEnviar.disabled = false;
+      });
+      corpo.append(el('h3', { text: 'Novo mapa', style: 'font-size:18px;margin-top:14px' }),
+        el('label', { for: 'mArq', text: 'Imagem (PNG, JPG, WEBP ou GIF, até 20 MB)' }), arq,
+        el('label', { for: 'mNome', text: 'Nome' }), nome,
+        el('label', { for: 'mGradeNova', text: 'Tamanho de uma casa (pixels da imagem)' }), grade,
+        el('p', { class: 'mesa-dica', text: 'Dica: meça uma casa do mapa na imagem original. Dá para ajustar depois.' }),
+        el('div', { class: 'acoes' }, bEnviar));
+    }
+
+    async function ativar(m) {
+      const a = await sb.from('mesa_mapas').update({ ativo: true }).eq('id', m.id);
+      if (a.error) { aviso(aviso2, mesaErro(a.error), 'ruim'); return; }
+      const b = await sb.from('mesa_mapas').update({ ativo: false }).eq('campanha_id', String(camp.id)).neq('id', m.id);
+      if (b.error) { aviso(aviso2, mesaErro(b.error), 'ruim'); return; }
+      enviar('recarregar', {}); await recarregar(); lista();
+    }
+    async function excluir(m) {
+      d.close();
+      const ok = await confirmarExclusao({ titulo: 'Excluir o mapa ' + m.nome + '?', texto: 'O mapa e todas as peças que estão nele serão apagados para sempre.' });
+      if (!ok) { dialogoMapas(); return; }
+      const r = await sb.from('mesa_mapas').delete().eq('id', m.id);
+      if (r.error) { msgTemp(mesaErro(r.error), 'ruim'); return; }
+      const c = caminhoDoMapa(m.imagem_url);
+      if (c) { try { await sb.storage.from(BUCKET_MAPAS).remove([c]); } catch (e) { /* imagem sobra no Storage */ } }
+      enviar('recarregar', {}); await recarregar();
+      dialogoMapas();
+    }
+
+    d = abrirDialogo(el('h3', { text: 'Mapas' }), corpo, aviso2,
+      el('div', { class: 'acoes' }, el('button', { type: 'button', class: 'btn vazado', text: 'Fechar', onclick: () => d.close() })));
+    lista();
+  }
+
+  // ---------- começo ----------
+  const idCamp = new URLSearchParams(location.search).get('id');
+  const voltar = el('a', { class: 'btn vazado', href: 'lobby.html#campanhas', text: '← Campanhas' });
+  if (!idCamp || !/^\d+$/.test(idCamp)) { mostrarVazio('Campanha não indicada. Abra a mesa pela página de uma campanha.', true, voltar); return; }
+
+  try {
+    const c = await sb.from('campanhas').select('id,nome,mestre_id').eq('id', idCamp).maybeSingle();
+    if (c.error) throw c.error;
+    if (!c.data) { mostrarVazio('Campanha não encontrada, ou você não participa dela.', true, voltar); return; }
+    camp = c.data;
+    souMestre = String(camp.mestre_id) === EU;
+    $('#titulo').textContent = camp.nome;
+    document.title = 'Mesa — ' + camp.nome + ' — COLISÃO RPG';
+
+    const cj = await sb.from('campanha_jogadores').select('jogador_id').eq('campanha_id', camp.id);
+    if (cj.error) throw cj.error;
+    const j = await sb.from('jogadores').select('id,nome');
+    if (j.error) throw j.error;
+    const ids = new Set(cj.data.map(x => String(x.jogador_id)));
+    membros = j.data.filter(x => ids.has(String(x.id)) && String(x.id) !== String(camp.mestre_id)).map(x => ({ id: String(x.id), nome: x.nome }));
+    const mest = j.data.find(x => String(x.id) === String(camp.mestre_id));
+    // o mestre também pode jogar nesta campanha: aparece na lista de quem pode ter peças
+    if (mest && ids.has(String(mest.id))) membros.push({ id: String(mest.id), nome: mest.nome });
+
+    await recarregar();
+    conectar();
+  } catch (e) {
+    mostrarVazio(mesaErro(e), true, voltar);
+  }
+})();
+</script>
+</body>
+</html>
