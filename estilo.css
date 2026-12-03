@@ -309,3 +309,8 @@ dialog.confirmar .acoes{display:flex;gap:10px;justify-content:flex-end;flex-wrap
 .ao-vivo::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--nevoa)}
 .ao-vivo.on{color:var(--ok)}
 .ao-vivo.on::before{background:var(--ok);box-shadow:0 0 8px var(--ok)}
+
+/* Token da mesa (ficha.html): prévia redonda, como aparece no tabletop */
+.foto .moldura.token{width:96px;height:96px;border-radius:50%;border-style:solid;font-size:12px;padding:6px}
+.foto .moldura.token img.sem-token{opacity:.5}
+.foto.token-bloco{margin-top:-4px}

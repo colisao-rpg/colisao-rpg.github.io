@@ -65,6 +65,18 @@
           <p class="dica" id="fotoMsg">JPG, PNG ou WEBP, até 20 MB. A foto é enviada ao salvar.</p>
         </div>
       </div>
+      <div class="foto token-bloco">
+        <div class="moldura token" id="tokenBox">Sem token</div>
+        <div>
+          <h3 style="margin:0 0 6px">Token da mesa</h3>
+          <div class="acoes">
+            <button type="button" class="btn vazado pequeno" id="tokenEscolher">Escolher token</button>
+            <button type="button" class="btn perigo pequeno" id="tokenRemover">Usar a foto da ficha</button>
+          </div>
+          <input type="file" id="tokenFile" accept="image/jpeg,image/png,image/webp">
+          <p class="dica" id="tokenMsg">É a imagem que aparece na mesa (virtual), cortada em círculo. Sem token, a mesa usa a foto da ficha. Enviado ao salvar.</p>
+        </div>
+      </div>
     </section>
 
     </div>
@@ -175,6 +187,8 @@
   let todasArmas = [];        // armas que eu vejo
   let ligadas = new Set();    // armas já na ficha (ids)
   let pendingFoto = null;     // arquivo escolhido, ainda não enviado
+  let pendingToken = null;    // token escolhido, ainda não enviado
+  let fotoAtual = null;       // o que a moldura da foto mostra agora (para a prévia do token)
   let sujo = false;           // há alterações não salvas?
   let salvando = false, ignorarAte = 0;   // para não reagir às minhas próprias gravações
   let faixa = null;           // aviso "alterada por outra pessoa"
@@ -298,9 +312,53 @@
   // Foto
   // ------------------------------------------------------------------
   function mostrarFoto(src) {
+    fotoAtual = src || null;
     const box = $('#fotoBox'); box.textContent = '';
-    if (!src) { box.textContent = 'Sem foto'; return; }
-    box.append(el('img', { src, alt: 'Foto do personagem' }));
+    if (!src) box.textContent = 'Sem foto';
+    else box.append(el('img', { src, alt: 'Foto do personagem' }));
+    mostrarToken(tokenAtual);
+  }
+  // Token da mesa: imagem própria; sem ela, a mesa usa a foto da ficha (aparece esmaecida aqui)
+  let tokenAtual = null;
+  function mostrarToken(src) {
+    tokenAtual = src || null;
+    const box = $('#tokenBox'); box.textContent = '';
+    if (src) box.append(el('img', { src, alt: 'Token do personagem' }));
+    else if (fotoAtual) box.append(el('img', { class: 'sem-token', src: fotoAtual, alt: 'Foto da ficha, usada como token', title: 'Sem token próprio: a mesa usa a foto da ficha' }));
+    else box.textContent = 'Sem token';
+  }
+  $('#tokenEscolher').onclick = () => $('#tokenFile').click();
+  $('#tokenFile').onchange = function () {
+    const file = this.files && this.files[0]; if (!file) return;
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) { aviso('#tokenMsg', 'Formato não aceito. Use JPG, PNG ou WEBP.', 'ruim'); return; }
+    if (file.size > FOTO_MAX) { aviso('#tokenMsg', 'Imagem grande demais (' + (file.size / 1048576).toFixed(1) + ' MB). O limite é 20 MB.', 'ruim'); return; }
+    pendingToken = file; sujo = true;
+    const fr = new FileReader(); fr.onload = () => mostrarToken(fr.result); fr.readAsDataURL(file);
+    aviso('#tokenMsg', 'Token escolhido. Ele é enviado ao salvar.');
+  };
+  $('#tokenRemover').onclick = () => {
+    pendingToken = null; S.token = null; $('#tokenFile').value = ''; mostrarToken(null); sujo = true;
+    aviso('#tokenMsg', fotoAtual ? 'A mesa vai usar a foto da ficha. Salve para confirmar.' : 'Sem token. Salve para confirmar.');
+  };
+  async function enviarToken() {
+    if (!pendingToken) return S.token || null;
+    const ext = pendingToken.type === 'image/png' ? 'png' : pendingToken.type === 'image/webp' ? 'webp' : 'jpg';
+    const nome = 'token-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8) + '.' + ext;
+    const up = await sb.storage.from(BUCKET).upload(nome, pendingToken, { contentType: pendingToken.type, upsert: false });
+    if (up.error) throw up.error;
+    return sb.storage.from(BUCKET).getPublicUrl(nome).data.publicUrl;
+  }
+  // apaga um arquivo do Storage só se nenhuma ficha (foto ou token) ainda usa o mesmo endereço
+  async function apagarArquivoSeSobrou(url, exceto) {
+    const caminho = caminhoDaFoto(url);
+    if (!caminho) return;
+    try {
+      for (const col of ['foto_url', 'token_url']) {
+        const o = await sb.from('personagens').select('id').eq(col, url);
+        if (((o && o.data) || []).some(x => String(x.id) !== String(exceto))) return;
+      }
+      await sb.storage.from(BUCKET).remove([caminho]);
+    } catch (e) { /* se falhar, o arquivo só fica sobrando no Storage */ }
   }
   $('#fotoEscolher').onclick = () => $('#fotoFile').click();
   $('#fotoFile').onchange = function () {
@@ -388,7 +446,7 @@
         int: d.intelecto, vig: d.vigor, mot: d.motricidade,
         pv: d.pv_atual, rd: d.rd,
         traje: d.traje_nome || '', trajeRd: d.traje_rd, trajePen: d.traje_penalidade || '',
-        notas: d.notas || '', foto: d.foto_url || null
+        notas: d.notas || '', foto: d.foto_url || null, token: d.token_url || null
       };
       ligadas = new Set(w.data.map(x => x.arma_id));
       w.data.forEach(x => { S[x.slot + 'Id'] = String(x.arma_id); });
@@ -404,6 +462,7 @@
     }
     mostrarSituacao(campanhas);
     aplicarEstado();
+    mostrarToken(S.token || null);
     mostrarFoto(S.foto || null);
     $('#ficha').hidden = false;
     sujo = false;
@@ -439,17 +498,22 @@
     if (!linha.nome) { aviso('#sMsg', 'Preencha o nome do personagem antes de salvar.', 'ruim'); $('#per').focus(); return; }
     const botao = $('#bSalvar'); botao.disabled = true; aviso('#sMsg', 'Salvando...');
     salvando = true; esconderFaixa();
-    let subiu = null, gravou = false;
+    let subiu = null, subiuToken = null, gravou = false;
     try {
-      let fotoAntiga = null;
+      let fotoAntiga = null, tokenAntigo = null;
       if (id) {
-        const q = await sb.from('personagens').select('foto_url').eq('id', id).single();
+        const q = await sb.from('personagens').select('foto_url,token_url').eq('id', id).single();
         fotoAntiga = (q.data && q.data.foto_url) || null;
+        tokenAntigo = (q.data && q.data.token_url) || null;
       }
       const trocouFoto = !!pendingFoto;
       const url = await enviarFoto();
       if (trocouFoto) subiu = caminhoDaFoto(url);
       linha.foto_url = url;
+      const trocouToken = !!pendingToken;
+      const urlToken = await enviarToken();
+      if (trocouToken) subiuToken = caminhoDaFoto(urlToken);
+      linha.token_url = urlToken;
 
       let r;
       if (id) {
@@ -484,8 +548,11 @@
       if (vazios.length) { const x = await sb.from('inventario').delete().eq('personagem_id', id).in('posicao', vazios); if (x.error) throw x.error; }
 
       // a foto antiga só é apagada depois que o banco já aponta para a nova
-      if (fotoAntiga && fotoAntiga !== url) await apagarFotoSeSobrou(fotoAntiga, id);
+      if (fotoAntiga && fotoAntiga !== url) await apagarArquivoSeSobrou(fotoAntiga, id);
+      if (tokenAntigo && tokenAntigo !== urlToken) await apagarArquivoSeSobrou(tokenAntigo, id);
       S.foto = url; pendingFoto = null; $('#fotoFile').value = ''; mostrarFoto(url);
+      S.token = urlToken; pendingToken = null; $('#tokenFile').value = ''; mostrarToken(urlToken);
+      aviso('#tokenMsg', urlToken ? 'Token salvo.' : 'A mesa usa a foto da ficha.');
       aviso('#fotoMsg', url ? 'Foto salva.' : 'Sem foto.');
       ligadas = new Set(SLOTS.map(([s]) => +S[s + 'Id']).filter(Boolean));
       sujo = false;
@@ -502,6 +569,7 @@
       aviso('#sMsg', 'Ficha de ' + linha.nome + ' salva.', 'bom');
     } catch (e) {
       if (subiu && !gravou) { try { await sb.storage.from(BUCKET).remove([subiu]); } catch (x) {} }
+      if (subiuToken && !gravou) { try { await sb.storage.from(BUCKET).remove([subiuToken]); } catch (x) {} }
       aviso('#sMsg', erroMsg(e), 'ruim');
     } finally {
       botao.disabled = false;
@@ -524,7 +592,8 @@
     if (!ok) return;
     const r = await sb.from('personagens').delete().eq('id', id);
     if (r.error) { aviso('#sMsg', erroMsg(r.error), 'ruim'); return; }
-    if (S.foto) await apagarFotoSeSobrou(S.foto, id);
+    if (S.foto) await apagarArquivoSeSobrou(S.foto, id);
+    if (S.token) await apagarArquivoSeSobrou(S.token, id);
     sujo = false;
     location.replace('lobby.html');
   };

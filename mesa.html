@@ -59,6 +59,8 @@
   let mapas = [], mapa = null;      // mapa = o ativo
   const tokens = new Map();         // id -> linha de mesa_tokens
   const elementos = new Map();      // id -> div do token
+  const fichasInfo = new Map();     // id da ficha (texto) -> {nome, foto_url, token_url}, só das que posso ver
+  const sincronizando = new Set();  // peças cuja imagem está sendo atualizada no banco
   let selecionado = null;
   let ferramenta = 'mover';         // mover | regua | ping
   let imaGrade = true;              // encaixar na grade ao soltar
@@ -161,6 +163,13 @@
     e.style.setProperty('--rot', Math.max(11, s * 0.17) + 'px');
   }
 
+  // A imagem da peça é o token da ficha (ou a foto da ficha, se não tiver token).
+  // Se eu não vejo a ficha (jogador olhando a peça de outro), vale a imagem guardada na peça.
+  function imagemDoToken(t) {
+    const f = t.personagem_id ? fichasInfo.get(String(t.personagem_id)) : null;
+    return f ? (f.token_url || f.foto_url || null) : (t.imagem_url || null);
+  }
+
   function desenharToken(t) {
     if (!mapa) return;
     let e = elementos.get(t.id);
@@ -174,12 +183,13 @@
     e.classList.toggle('oculto', !!t.oculto);
     e.classList.toggle('selecionado', selecionado === t.id);
     // conteúdo só é refeito se mudou
-    const chave = (t.imagem_url || '') + '|' + t.nome;
+    const imagem = imagemDoToken(t);
+    const chave = (imagem || '') + '|' + t.nome;
     if (e.dataset.chave !== chave) {
       e.dataset.chave = chave;
       e.textContent = '';
       const corpo = el('div', { class: 'corpo' });
-      if (t.imagem_url) corpo.append(el('img', { src: t.imagem_url, alt: '', draggable: 'false' }));
+      if (imagem) corpo.append(el('img', { src: imagem, alt: '', draggable: 'false' }));
       else corpo.textContent = iniciais(t.nome);
       e.append(corpo, el('span', { class: 'rotulo', text: t.nome }));
     }
@@ -199,6 +209,27 @@
     mapas = r.data;
     mapa = mapas.find(m => m.ativo) || null;
   }
+  // fichas ligadas às peças: o mestre vê todas da campanha, o jogador só as dele (regras do banco)
+  async function carregarFichas() {
+    fichasInfo.clear();
+    const r = await sb.from('personagens').select('id,nome,foto_url,token_url').eq('campanha_id', camp.id);
+    if (r.error) return;   // sem acesso às fichas: as peças usam a imagem guardada nelas
+    r.data.forEach(f => fichasInfo.set(String(f.id), f));
+  }
+  // Quem vê a ficha (mestre ou dono da peça) grava a imagem nova na peça, para os outros jogadores
+  // (que não leem aquela ficha) também verem o token certo.
+  function sincronizarImagens() {
+    tokens.forEach(t => {
+      if (!t.personagem_id || !(souMestre || (t.dono && String(t.dono) === EU)) || sincronizando.has(t.id)) return;
+      const f = fichasInfo.get(String(t.personagem_id));
+      if (!f) return;
+      const nova = f.token_url || f.foto_url || null;
+      if (nova === (t.imagem_url || null)) return;
+      sincronizando.add(t.id);
+      sb.from('mesa_tokens').update({ imagem_url: nova }).eq('id', t.id).select('id')
+        .then(() => {}, () => {}).finally(() => sincronizando.delete(t.id));
+    });
+  }
   async function carregarTokens() {
     tokens.clear();
     if (!mapa) return;
@@ -211,11 +242,13 @@
     const antigo = mapa && mapa.id, antigaImg = mapa && mapa.imagem_url;
     await carregarMapas();
     await carregarTokens();
+    await carregarFichas();
     const trocou = (mapa && mapa.id) !== antigo;
     if (trocou) { mostrarGrade = mapa ? mapa.mostrar_grade : true; selecionado = null; }
     desenharMapa(trocou || (mapa && mapa.imagem_url !== antigaImg));
     if (selecionado && !tokens.has(selecionado)) selecionado = null;
     desenharTokens();
+    sincronizarImagens();
     desenharPainel();
     desenharBarra();
     if (mapa) mostrarVazio('');
@@ -241,6 +274,7 @@
       .on('broadcast', { event: 'recarregar' }, () => recarregarAgendado())
       .on('postgres_changes', { event: '*', schema: 'public', table: 'mesa_tokens', filter: 'campanha_id=eq.' + camp.id }, aoMudarToken)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'mesa_mapas', filter: 'campanha_id=eq.' + camp.id }, recarregarAgendado)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'personagens', filter: 'campanha_id=eq.' + camp.id }, aoMudarFicha)
       .subscribe(status => {
         if (status === 'SUBSCRIBED') { if (jaConectou) { recarregarAgendado(); msgTemp('Reconectado.', 'bom'); } jaConectou = true; }
         else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') msgTemp('A conexão em tempo real caiu. Tentando de novo…', 'ruim');
@@ -260,6 +294,13 @@
     tokens.set(t.id, t);
     desenharToken(t);
     if (selecionado === t.id) desenharPainel();
+  }
+  // alguém salvou uma ficha: as peças ligadas a ela trocam de imagem na hora
+  function aoMudarFicha(p) {
+    if (p.eventType === 'DELETE') { const id = p.old && p.old.id; if (id != null) fichasInfo.delete(String(id)); }
+    else if (p.new) fichasInfo.set(String(p.new.id), { id: p.new.id, nome: p.new.nome, foto_url: p.new.foto_url, token_url: p.new.token_url });
+    desenharTokens();
+    sincronizarImagens();
   }
   function moverRemoto(p) {
     if (!p || p.de === EU || !mapa || p.mapa !== mapa.id) return;
@@ -537,7 +578,7 @@
     if (!mapa) return;
     let fichas = [];
     try {
-      const r = await sb.from('personagens').select('id,nome,foto_url,jogador_id').eq('campanha_id', camp.id).order('nome');
+      const r = await sb.from('personagens').select('id,nome,foto_url,token_url,jogador_id').eq('campanha_id', camp.id).order('nome');
       if (!r.error) fichas = r.data.filter(p => souMestre || String(p.jogador_id) === EU);
     } catch (e) { /* sem ficha: a peça é avulsa */ }
 
@@ -584,7 +625,7 @@
       const linha = {
         mapa_id: mapa.id, campanha_id: String(camp.id), nome: n, cor: cor.value, tamanho,
         x: pos.x, y: pos.y,
-        imagem_url: f && f.foto_url ? f.foto_url : null,
+        imagem_url: f ? (f.token_url || f.foto_url || null) : null,
         personagem_id: f ? String(f.id) : null,
         dono: souMestre ? (donoSel.value || null) : EU,
         oculto: false
