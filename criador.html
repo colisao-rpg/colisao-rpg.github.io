@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Criador de token — COLISÃO RPG</title>
+<link rel="icon" href="icone-32.png" type="image/png" sizes="32x32">
+<link rel="icon" href="icone-48.png" type="image/png" sizes="48x48">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#020107">
+<link rel="stylesheet" href="estilo.css?v=202612031230">
+<link rel="stylesheet" href="criador.css?v=202612031300">
+</head>
+<body>
+<!-- =====================================================================
+     criador.html?id=NÚMERO_DA_FICHA — monta o token do personagem, peça por peça
+     (corpo, roupa, arma, cabelo, cabeça), com cores e prévia ao vivo, vista de cima.
+     As peças são desenhos (PNG) listados em molde/catalogo.json: para trocar
+     o molde, é só trocar as imagens e o catálogo, sem mexer neste código.
+     Salvar: grava a imagem como o token da ficha (aparece na mesa) e guarda a
+     "receita" (peças e cores) em personagens.token_config para editar depois.
+     Sem ?id: modo livre, só dá para baixar a imagem.
+     ===================================================================== -->
+<header class="topo">
+  <a class="marca" href="lobby.html">COLISÃO RPG</a>
+  <div class="quem"><span id="quem"></span><button type="button" class="btn vazado pequeno" id="sair">Sair</button></div>
+</header>
+
+<main class="criador-main">
+  <p class="msg" id="geral" role="status"></p>
+  <div id="app" hidden>
+    <div class="criador-cabeca">
+      <h1 id="titulo">Criador de token</h1>
+      <a class="btn vazado pequeno" id="voltar" href="lobby.html">← Voltar</a>
+    </div>
+    <div class="criador-grade">
+      <section class="criador-previa" aria-label="Prévia do token">
+        <div class="previa-caixa circulo" id="caixa"><canvas id="tela" width="512" height="512" aria-label="Prévia do token"></canvas></div>
+        <label class="linha-check"><input type="checkbox" id="circulo" checked> Ver como token (círculo)</label>
+        <div class="acoes">
+          <button type="button" class="btn" id="bSalvar">Salvar como token</button>
+          <button type="button" class="btn vazado" id="bAleatorio">Aleatório</button>
+          <button type="button" class="btn vazado" id="bReiniciar">Reiniciar</button>
+          <button type="button" class="btn vazado" id="bBaixar">Baixar PNG</button>
+        </div>
+        <p class="msg" id="sMsg" role="status"></p>
+        <p class="criador-aviso" id="avisoProv" hidden>Peças de teste. Os desenhos definitivos entram trocando as imagens da pasta molde.</p>
+      </section>
+      <section class="criador-pecas" aria-label="Peças e cores">
+        <div class="abas-peca" id="abas" role="tablist"></div>
+        <div id="painel"></div>
+      </section>
+    </div>
+  </div>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="comum.js?v=202611260100"></script>
+<script>
+(async function () {
+  'use strict';
+  const ctx = await exigirLogin('#geral');
+  if (!ctx) return;
+  montarTopo(ctx);
+
+  const idParam = new URLSearchParams(location.search).get('id');
+  const id = idParam && /^\d+$/.test(idParam) ? +idParam : null;
+  const COR_OK = /^#[0-9a-fA-F]{6}$/;
+
+  const tela = $('#tela'), caixa = $('#caixa');
+  let cat = null;                // catálogo (molde/catalogo.json)
+  let ficha = null;              // personagem (quando há ?id)
+  let sel = {};                  // categoria -> { opcao: id|null, cor: '#rrggbb' }
+  let aba = null;                // categoria aberta
+  let sujo = false;
+  let seq = 0;
+  const imagens = new Map();     // endereço -> Promise<HTMLImageElement>
+
+  // ---------- imagens e desenho ----------
+  function carregarImagem(url) {
+    if (!imagens.has(url)) {
+      imagens.set(url, new Promise((ok, falha) => {
+        const i = new Image();
+        i.onload = () => ok(i);
+        i.onerror = () => { imagens.delete(url); falha(new Error('Não foi possível carregar a imagem ' + url)); };
+        i.src = url;
+      }));
+    }
+    return imagens.get(url);
+  }
+  // pinta a peça com a cor escolhida, mantendo o relevo (sombras) do desenho: multiplica a cor e recorta pelo formato
+  function tingir(img, cor, tam) {
+    const c = document.createElement('canvas'); c.width = c.height = tam;
+    const x = c.getContext('2d');
+    x.drawImage(img, 0, 0, tam, tam);
+    x.globalCompositeOperation = 'multiply';
+    x.fillStyle = cor; x.fillRect(0, 0, tam, tam);
+    x.globalCompositeOperation = 'destination-in';
+    x.drawImage(img, 0, 0, tam, tam);
+    return c;
+  }
+  const opcaoDe = (c, oid) => c.opcoes.find(o => o.id === oid) || null;
+  async function camada(c, tam) {
+    const s = sel[c.id];
+    const o = s && s.opcao ? opcaoDe(c, s.opcao) : null;
+    if (!o) return null;
+    const img = await carregarImagem(o.arquivo);
+    return c.tingivel && s.cor ? tingir(img, s.cor, tam) : img;
+  }
+  async function desenhar() {
+    const n = ++seq, T = cat.tamanho;
+    const camadas = [];
+    for (const c of [...cat.categorias].sort((a, b) => a.z - b.z)) {
+      try { const l = await camada(c, T); if (l) camadas.push(l); }
+      catch (e) { aviso('#sMsg', e.message, 'ruim'); }
+    }
+    if (n !== seq) return;       // veio uma escolha mais nova enquanto carregava
+    const fora = document.createElement('canvas'); fora.width = fora.height = T;
+    const x = fora.getContext('2d');
+    camadas.forEach(l => x.drawImage(l, 0, 0, T, T));
+    const t = tela.getContext('2d');
+    t.clearRect(0, 0, tela.width, tela.height);
+    t.drawImage(fora, 0, 0, tela.width, tela.height);
+  }
+
+  // ---------- receita ----------
+  function padrao() {
+    sel = {};
+    cat.categorias.forEach(c => { sel[c.id] = { opcao: c.padrao && opcaoDe(c, c.padrao) ? c.padrao : null, cor: c.corPadrao || (c.paleta && c.paleta[0]) || null }; });
+  }
+  function aplicarReceita(r) {
+    padrao();
+    if (!r || typeof r !== 'object' || !r.sel) return;
+    cat.categorias.forEach(c => {
+      const s = r.sel[c.id]; if (!s) return;
+      if (s.opcao === null && c.opcional) sel[c.id].opcao = null;
+      else if (opcaoDe(c, s.opcao)) sel[c.id].opcao = s.opcao;
+      if (typeof s.cor === 'string' && COR_OK.test(s.cor)) sel[c.id].cor = s.cor;
+    });
+  }
+  const receita = () => ({ v: cat.versao || 1, sel: JSON.parse(JSON.stringify(sel)) });
+
+  // ---------- painel de peças ----------
+  function miniatura(c, o) {
+    const cv = document.createElement('canvas'); cv.width = cv.height = 128;
+    carregarImagem(o.arquivo).then(img => {
+      const x = cv.getContext('2d');
+      x.drawImage(c.tingivel && sel[c.id].cor ? tingir(img, sel[c.id].cor, 128) : img, 0, 0, 128, 128);
+    }).catch(() => {});
+    return cv;
+  }
+  function mudou() { sujo = true; aviso('#sMsg', ''); desenhar(); }
+
+  function desenharAbas() {
+    const abas = $('#abas'); abas.textContent = '';
+    cat.categorias.forEach(c => abas.append(el('button', {
+      type: 'button', role: 'tab', 'aria-selected': String(c.id === aba), text: c.nome,
+      onclick: () => { aba = c.id; desenharAbas(); desenharPainel(); }
+    })));
+  }
+  function desenharPainel() {
+    const c = cat.categorias.find(x => x.id === aba), p = $('#painel'); p.textContent = '';
+    const grade = el('div', { class: 'pecas' });
+    if (c.opcional) grade.append(el('button', { type: 'button', class: 'peca', 'aria-pressed': String(!sel[c.id].opcao),
+      onclick: () => { sel[c.id].opcao = null; mudou(); desenharPainel(); } },
+      el('span', { class: 'nenhum', text: '∅' }), 'Nenhum'));
+    c.opcoes.forEach(o => grade.append(el('button', { type: 'button', class: 'peca', 'aria-pressed': String(sel[c.id].opcao === o.id),
+      onclick: () => { sel[c.id].opcao = o.id; mudou(); desenharPainel(); } }, miniatura(c, o), o.nome)));
+    p.append(grade);
+    if (c.tingivel) {
+      const cores = el('div', { class: 'cores' });
+      (c.paleta || []).forEach(h => cores.append(el('button', { type: 'button', class: 'cor', style: 'background:' + h,
+        'aria-label': 'Cor ' + h, 'aria-pressed': String(sel[c.id].cor === h),
+        onclick: () => { sel[c.id].cor = h; mudou(); desenharPainel(); } })));
+      const livre = el('input', { type: 'color', 'aria-label': 'Escolher outra cor', value: sel[c.id].cor || '#ffffff' });
+      livre.addEventListener('input', () => { sel[c.id].cor = livre.value; mudou(); });
+      livre.addEventListener('change', desenharPainel);
+      cores.append(livre);
+      p.append(el('p', { class: 'cores-titulo', text: 'Cor' }), cores);
+    }
+  }
+
+  // ---------- botões ----------
+  $('#circulo').onchange = ev => caixa.classList.toggle('circulo', ev.target.checked);
+  $('#bReiniciar').onclick = () => { padrao(); sujo = true; desenhar(); desenharPainel(); aviso('#sMsg', ''); };
+  $('#bAleatorio').onclick = () => {
+    cat.categorias.forEach(c => {
+      const s = sel[c.id], nenhum = c.opcional && Math.random() < 0.25;
+      s.opcao = nenhum ? null : c.opcoes[Math.floor(Math.random() * c.opcoes.length)].id;
+      if (c.tingivel && c.paleta && c.paleta.length) s.cor = c.paleta[Math.floor(Math.random() * c.paleta.length)];
+    });
+    sujo = true; aviso('#sMsg', ''); desenhar(); desenharPainel();
+  };
+  const paraBlob = () => new Promise((ok, falha) => tela.toBlob(b => b ? ok(b) : falha(new Error('Não foi possível gerar a imagem.')), 'image/png'));
+  $('#bBaixar').onclick = async () => {
+    try {
+      await desenhar();
+      const url = URL.createObjectURL(await paraBlob());
+      const nome = ((ficha && ficha.nome) || 'token').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'token';
+      const a = el('a', { href: url, download: 'token-' + nome + '.png' });
+      document.body.append(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 2000);
+    } catch (e) { aviso('#sMsg', e.message || erroMsg(e), 'ruim'); }
+  };
+
+  // apaga um arquivo do Storage só se nenhuma ficha (foto ou token) ainda usa o mesmo endereço
+  async function apagarArquivoSeSobrou(url, exceto) {
+    const caminho = caminhoDaFoto(url);
+    if (!caminho) return;
+    try {
+      for (const col of ['foto_url', 'token_url']) {
+        const o = await sb.from('personagens').select('id').eq(col, url);
+        if (((o && o.data) || []).some(x => String(x.id) !== String(exceto))) return;
+      }
+      await sb.storage.from(BUCKET).remove([caminho]);
+    } catch (e) { /* o arquivo só fica sobrando no Storage */ }
+  }
+
+  async function salvar() {
+    if (!ficha) return;
+    const botao = $('#bSalvar'); botao.disabled = true; aviso('#sMsg', 'Salvando...');
+    let subiu = null, gravou = false;
+    try {
+      await desenhar();
+      const blob = await paraBlob();
+      const nome = 'token-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8) + '.png';
+      const up = await sb.storage.from(BUCKET).upload(nome, blob, { contentType: 'image/png', upsert: false });
+      if (up.error) throw up.error;
+      subiu = nome;
+      const url = sb.storage.from(BUCKET).getPublicUrl(nome).data.publicUrl;
+      const r = await sb.from('personagens').update({ token_url: url, token_config: receita() }).eq('id', ficha.id).select('id').maybeSingle();
+      if (r.error) throw r.error;
+      if (!r.data) throw new Error('Você não tem permissão para alterar esta ficha.');
+      gravou = true;
+      const antigo = ficha.token_url;
+      ficha.token_url = url; sujo = false;
+      if (antigo && antigo !== url) await apagarArquivoSeSobrou(antigo, ficha.id);
+      aviso('#sMsg', 'Token salvo. Ele já aparece na mesa e na ficha.', 'bom');
+    } catch (e) {
+      if (subiu && !gravou) { try { await sb.storage.from(BUCKET).remove([subiu]); } catch (x) {} }
+      aviso('#sMsg', erroMsg(e), 'ruim');
+    } finally { botao.disabled = false; }
+  }
+  $('#bSalvar').onclick = salvar;
+  window.addEventListener('beforeunload', ev => { if (sujo && ficha) { ev.preventDefault(); ev.returnValue = ''; } });
+
+  // ---------- começo ----------
+  try {
+    const r = await fetch('molde/catalogo.json', { cache: 'no-cache' });
+    if (!r.ok) throw new Error('catálogo ' + r.status);
+    cat = await r.json();
+    if (!cat || !Array.isArray(cat.categorias) || !cat.categorias.length || !(cat.tamanho > 0)) throw new Error('catálogo inválido');
+  } catch (e) { aviso('#geral', 'Não foi possível carregar o molde (molde/catalogo.json). ' + e.message, 'ruim'); return; }
+
+  if (id) {
+    const r = await sb.from('personagens').select('id,nome,token_url,token_config').eq('id', id).maybeSingle();
+    if (r.error) { aviso('#geral', erroMsg(r.error), 'ruim'); return; }
+    if (!r.data) { aviso('#geral', 'Ficha não encontrada, ou você não tem acesso a ela.', 'ruim'); return; }
+    ficha = r.data;
+    $('#titulo').textContent = 'Token de ' + ficha.nome;
+    $('#voltar').href = 'ficha.html?id=' + id; $('#voltar').textContent = '← Voltar à ficha';
+    document.title = 'Token de ' + ficha.nome + ' — COLISÃO RPG';
+    aplicarReceita(ficha.token_config);
+  } else {
+    padrao();
+    $('#bSalvar').hidden = true;
+    aviso('#sMsg', 'Modo livre: dá para montar e baixar a imagem. Para salvar no personagem, abra pelo botão Montar token da ficha.');
+  }
+  $('#avisoProv').hidden = !cat.provisorio;
+  aba = cat.categorias[0].id;
+  $('#app').hidden = false;
+  desenharAbas(); desenharPainel(); desenhar();
+})();
+</script>
+</body>
+</html>

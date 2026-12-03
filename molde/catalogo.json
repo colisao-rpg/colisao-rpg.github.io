@@ -1,0 +1,57 @@
+{
+  "versao": 1,
+  "tamanho": 512,
+  "provisorio": true,
+  "categorias": [
+    {
+      "id": "corpo", "nome": "Corpo", "z": 10, "opcional": false, "tingivel": true,
+      "paleta": ["#f6dcc6", "#e8bf9a", "#d29e75", "#b07a52", "#8a5a38", "#5e3c24", "#9ad0a5", "#9db4e8"],
+      "corPadrao": "#e8bf9a", "padrao": "normal",
+      "opcoes": [
+        { "id": "magro", "nome": "Magro", "arquivo": "molde/corpo-magro.png" },
+        { "id": "normal", "nome": "Normal", "arquivo": "molde/corpo-normal.png" },
+        { "id": "robusto", "nome": "Robusto", "arquivo": "molde/corpo-robusto.png" }
+      ]
+    },
+    {
+      "id": "roupa", "nome": "Roupa", "z": 20, "opcional": true, "tingivel": true,
+      "paleta": ["#3b3b44", "#7a1f2b", "#2f5d8a", "#2e6b45", "#8a6a2a", "#b8b8c4", "#5b3a7a", "#d9d2c0"],
+      "corPadrao": "#2f5d8a", "padrao": "camisa",
+      "opcoes": [
+        { "id": "colete", "nome": "Colete", "arquivo": "molde/roupa-colete.png" },
+        { "id": "camisa", "nome": "Camisa", "arquivo": "molde/roupa-camisa.png" },
+        { "id": "manto", "nome": "Manto", "arquivo": "molde/roupa-manto.png" }
+      ]
+    },
+    {
+      "id": "arma", "nome": "Arma", "z": 30, "opcional": true, "tingivel": false,
+      "padrao": null,
+      "opcoes": [
+        { "id": "espada", "nome": "Espada", "arquivo": "molde/arma-espada.png" },
+        { "id": "cajado", "nome": "Cajado", "arquivo": "molde/arma-cajado.png" },
+        { "id": "pistola", "nome": "Pistola", "arquivo": "molde/arma-pistola.png" }
+      ]
+    },
+    {
+      "id": "cabelo", "nome": "Cabelo", "z": 40, "opcional": true, "tingivel": true,
+      "paleta": ["#16120f", "#4a2e1b", "#8a5a2e", "#c99a4a", "#e6d29a", "#a8a8b0", "#a8323a", "#4a6fc0"],
+      "corPadrao": "#4a2e1b", "padrao": "curto",
+      "opcoes": [
+        { "id": "curto", "nome": "Curto", "arquivo": "molde/cabelo-curto.png" },
+        { "id": "longo", "nome": "Longo", "arquivo": "molde/cabelo-longo.png" },
+        { "id": "coque", "nome": "Coque", "arquivo": "molde/cabelo-coque.png" },
+        { "id": "moicano", "nome": "Moicano", "arquivo": "molde/cabelo-moicano.png" }
+      ]
+    },
+    {
+      "id": "cabeca", "nome": "Cabeça", "z": 50, "opcional": true, "tingivel": true,
+      "paleta": ["#3b3b44", "#7a1f2b", "#2f5d8a", "#2e6b45", "#8a6a2a", "#b8b8c4", "#5b3a7a", "#d9d2c0"],
+      "corPadrao": "#8a6a2a", "padrao": null,
+      "opcoes": [
+        { "id": "chapeu", "nome": "Chapéu", "arquivo": "molde/cabeca-chapeu.png" },
+        { "id": "capuz", "nome": "Capuz", "arquivo": "molde/cabeca-capuz.png" },
+        { "id": "elmo", "nome": "Elmo", "arquivo": "molde/cabeca-elmo.png" }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+# Molde do criador de token
+
+O criador (`criador.html`) monta o token juntando imagens PNG em camadas.
+Tudo que ele mostra vem de `catalogo.json` e das imagens desta pasta. Para trocar o molde não precisa mexer no código.
+
+## Como são os desenhos
+- PNG com fundo transparente, todos do mesmo tamanho (hoje 512 x 512 pixels).
+- Vista de cima, com o personagem olhando para cima (norte).
+- Todas as peças ocupam o mesmo quadro e ficam no lugar certo uma sobre a outra (cabelo no lugar da cabeça, arma na mão).
+- O personagem inteiro cabe no quadro; o token é cortado em círculo na mesa, então deixe o rosto e o centro bem visíveis.
+
+## Peças que mudam de cor
+Se uma categoria tem `"tingivel": true`, o criador pinta a peça com a cor escolhida.
+Para o relevo continuar bonito, desenhe essas peças em tons de cinza claro (sombras em cinza mais escuro, contornos escuros). A cor é multiplicada sobre o desenho.
+Peças com `"tingivel": false` (armas, por exemplo) aparecem exatamente como foram desenhadas.
+
+## catalogo.json
+- `tamanho`: lado do quadro, em pixels.
+- `provisorio`: `true` mostra o aviso "peças de teste". Troque para `false` quando os desenhos forem os definitivos.
+- `categorias`: cada uma tem `id`, `nome`, `z` (ordem das camadas: menor fica embaixo), `opcional` (permite "nenhum"), `tingivel`, `paleta` (cores de atalho), `corPadrao`, `padrao` (peça que já vem marcada) e `opcoes`.
+- `opcoes`: cada uma tem `id`, `nome` e `arquivo` (caminho da imagem, por exemplo `molde/cabelo-longo.png`).
+
+Para acrescentar uma peça: ponha o PNG na pasta e uma linha nova em `opcoes`.
+Para acrescentar uma categoria (por exemplo "Acessório"): copie um bloco de `categorias` e escolha um `z`.
+
+## Importante ao trocar peças
+A "receita" de cada personagem guarda o `id` da categoria e da peça. Se uma peça mudar de `id` ou for removida, os tokens já montados continuam com a imagem salva, mas ao reabrir no criador essa escolha volta para o padrão.

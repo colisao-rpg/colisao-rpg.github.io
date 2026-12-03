@@ -1,0 +1,40 @@
+/* =====================================================================
+   criador.css — criador de token (criador.html)
+   Usa as cores e a fonte do estilo.css.
+   ===================================================================== */
+.criador-main { max-width: 1080px; margin: 0 auto; padding: 16px 14px 60px; }
+.criador-cabeca { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.criador-cabeca h1 { margin: 0; font-size: clamp(22px, 4vw, 32px); }
+.criador-grade { display: grid; gap: 16px; grid-template-columns: 1fr; align-items: start; }
+@media (min-width: 860px) { .criador-grade { grid-template-columns: 400px 1fr; } .criador-previa { position: sticky; top: 12px; } }
+
+/* prévia */
+.criador-previa { background: var(--casca); border: 1px solid var(--veio); border-radius: 16px; padding: 14px; }
+.previa-caixa {
+  width: min(100%, 380px); aspect-ratio: 1; margin: 0 auto 12px; overflow: hidden; border: 1px solid var(--veio-2);
+  background-color: #1d1432;
+  background-image: conic-gradient(#2a1f45 25%, transparent 0 50%, #2a1f45 0 75%, transparent 0);
+  background-size: 24px 24px;
+}
+.previa-caixa.circulo { border-radius: 50%; }
+.previa-caixa canvas { width: 100%; height: 100%; display: block; }
+.criador-previa .linha-check { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; font-size: 15px; }
+.criador-previa .acoes { display: flex; gap: 8px; flex-wrap: wrap; }
+@media (max-width: 859px) { .previa-caixa { width: min(100%, 300px); } }
+
+/* peças */
+.criador-pecas { background: var(--casca); border: 1px solid var(--veio); border-radius: 16px; padding: 14px; min-width: 0; }
+.abas-peca { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+.abas-peca button { font: 400 15px var(--f-sigilo); letter-spacing: .04em; color: var(--nevoa); background: var(--campo); border: 1px solid var(--veio); border-radius: 999px; padding: 7px 14px; cursor: pointer; }
+.abas-peca button[aria-selected=true] { color: var(--violeta-tinta); background: var(--violeta); border-color: var(--violeta); }
+.pecas { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; margin-bottom: 14px; }
+.peca { border: 1px solid var(--veio); border-radius: 12px; background: var(--campo); padding: 6px; cursor: pointer; color: var(--luz); display: flex; flex-direction: column; align-items: center; gap: 4px; font: 400 14px var(--f-sigilo); letter-spacing: .03em; }
+.peca canvas { width: 100%; aspect-ratio: 1; display: block; border-radius: 8px; background: #1d1432; }
+.peca .nenhum { width: 100%; aspect-ratio: 1; display: flex; align-items: center; justify-content: center; border-radius: 8px; background: #1d1432; color: var(--nevoa); font-size: 26px; }
+.peca[aria-pressed=true] { border-color: var(--violeta); box-shadow: 0 0 0 2px rgba(169, 112, 255, .4); }
+.cores-titulo { margin: 4px 0 8px; font: 400 16px var(--f-sigilo); color: var(--nevoa); letter-spacing: .03em; }
+.cores { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.cor { width: 36px; height: 36px; border-radius: 50%; border: 2px solid var(--veio); cursor: pointer; padding: 0; }
+.cor[aria-pressed=true] { border-color: var(--luz); box-shadow: 0 0 0 2px var(--violeta); }
+.cores input[type=color] { width: 44px; height: 36px; padding: 2px; border-radius: 8px; border: 1px solid var(--veio); background: var(--campo); cursor: pointer; }
+.criador-aviso { margin: 10px 0 0; color: var(--nevoa); font-size: 14px; }

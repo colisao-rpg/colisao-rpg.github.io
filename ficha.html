@@ -70,11 +70,12 @@
         <div>
           <h3 style="margin:0 0 6px">Token da mesa</h3>
           <div class="acoes">
-            <button type="button" class="btn vazado pequeno" id="tokenEscolher">Escolher token</button>
+            <a class="btn pequeno" id="tokenCriar" href="criador.html" hidden>Montar token</a>
+            <button type="button" class="btn vazado pequeno" id="tokenEscolher">Enviar imagem</button>
             <button type="button" class="btn perigo pequeno" id="tokenRemover">Usar a foto da ficha</button>
           </div>
           <input type="file" id="tokenFile" accept="image/jpeg,image/png,image/webp">
-          <p class="dica" id="tokenMsg">É a imagem que aparece na mesa (virtual), cortada em círculo. Sem token, a mesa usa a foto da ficha. Enviado ao salvar.</p>
+          <p class="dica" id="tokenMsg">É a imagem que aparece na mesa (virtual), cortada em círculo. Monte no criador (a ficha precisa estar salva) ou envie uma imagem pronta. Sem token, a mesa usa a foto da ficha.</p>
         </div>
       </div>
     </section>
@@ -320,6 +321,10 @@
   }
   // Token da mesa: imagem própria; sem ela, a mesa usa a foto da ficha (aparece esmaecida aqui)
   let tokenAtual = null;
+  function mostrarCriar() {
+    const a = $('#tokenCriar'); if (!a) return;
+    a.hidden = !id; if (id) a.href = 'criador.html?id=' + id;
+  }
   function mostrarToken(src) {
     tokenAtual = src || null;
     const box = $('#tokenBox'); box.textContent = '';
@@ -463,6 +468,7 @@
     mostrarSituacao(campanhas);
     aplicarEstado();
     mostrarToken(S.token || null);
+    mostrarCriar();
     mostrarFoto(S.foto || null);
     $('#ficha').hidden = false;
     sujo = false;
@@ -514,6 +520,7 @@
       const urlToken = await enviarToken();
       if (trocouToken) subiuToken = caminhoDaFoto(urlToken);
       linha.token_url = urlToken;
+      if (trocouToken || !urlToken) linha.token_config = null;   // imagem enviada à mão ou removida: a receita do criador não vale mais
 
       let r;
       if (id) {
@@ -561,6 +568,7 @@
         // a partir de agora o endereço aponta para esta ficha
         history.replaceState(null, '', 'ficha.html?id=' + id);
         $('#bExcluir').hidden = false;
+        mostrarCriar();
         ligarAoVivo();
         const c = await sb.from('campanhas').select('id,nome,mestre_id');
         mostrarSituacao((c.data || []).map(x => Object.assign(x, { souJogador: true })));
