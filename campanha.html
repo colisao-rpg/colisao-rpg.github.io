@@ -9,7 +9,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#020107">
-<link rel="stylesheet" href="estilo.css?v=202611260100">
+<link rel="stylesheet" href="estilo.css?v=202612031230">
 </head>
 <body>
 <!-- =====================================================================
@@ -41,6 +41,8 @@
   const id = +new URLSearchParams(location.search).get('id');
   const pagina = $('#pagina');
   const voltar = () => location.replace('lobby.html#campanhas');
+  let vivoLigado = false;
+  const fichasMestre = new Map();   // id -> dados da ficha, só para o mestre (atualização ao vivo)
 
   if (!id) { aviso('#geral', 'Campanha não indicada. Escolha uma na aba Campanhas do lobby.', 'ruim'); return; }
 
@@ -67,6 +69,7 @@
         .select('id,nome,nivel,especializacao,jogador_id,foto_url,humanidade,friccao,pv_atual,pv_max,intelecto,vigor,motricidade')
         .eq('campanha_id', id).order('nome');
       if (r.error) throw r.error;
+      fichasMestre.clear();
       return r.data.map(p => Object.assign({}, p, { abrir: true,
         dono: nomes.get(p.jogador_id) || 'jogador',
         nota: '(' + (nomes.get(p.jogador_id) || 'jogador') + ', nível ' + p.nivel + ')' }));
@@ -91,7 +94,8 @@
     const atributos = el('div', { class: 'atributos-mini' },
       [['INT', p.intelecto], ['VIG', p.vigor], ['MOT', p.motricidade]].map(([sigla, v]) =>
         el('span', { class: 'attr-mini', title: ATRIBUTOS[sigla] }, sigla, el('b', { text: v }))));
-    return el('div', { class: 'dossie resumo' }, retrato,
+    fichasMestre.set(p.id, p);
+    return el('div', { class: 'dossie resumo', 'data-pid': p.id }, retrato,
       el('div', {},
         el('h3', {}, el('a', { href: 'ficha.html?id=' + p.id, text: p.nome })),
         el('p', { class: 'sub', text: p.dono + ' · nível ' + p.nivel + (p.especializacao ? ', ' + p.especializacao : '') }),
@@ -108,7 +112,8 @@
 
     const etiquetas = el('div', { class: 'acoes' },
       mestre ? el('span', { class: 'etiqueta mestre', text: 'Você é o mestre' }) : null,
-      jogador ? el('span', { class: 'etiqueta jogador', text: 'Você joga' }) : null);
+      jogador ? el('span', { class: 'etiqueta jogador', text: 'Você joga' }) : null,
+      el('span', { class: 'ao-vivo' + (vivoLigado ? ' on' : ''), id: 'aoVivo', title: 'As fichas desta campanha mudam sozinhas quando alguém salva', text: vivoLigado ? 'Ao vivo' : 'Conectando…' }));
     pagina.append(el('div', { class: 'cabeca' },
       el('div', {}, el('h1', { text: c.nome }),
         c.descricao ? el('p', { class: 'nota', style: 'margin:4px 0 0', text: c.descricao }) : null),
@@ -187,7 +192,46 @@
     voltar();
   }
 
-  try { await carregar(); }
+  // ---------- ao vivo ----------
+  // Quando alguém salva uma ficha desta campanha, o cartão do mestre muda na hora.
+  // O banco avisa só quem pode ver a ficha (regras RLS): o mestre recebe todas, o jogador só as dele.
+  function marcarVivo(ligado) {
+    vivoLigado = ligado;
+    const t = $('#aoVivo');
+    if (t) { t.classList.toggle('on', ligado); t.textContent = ligado ? 'Ao vivo' : 'Reconectando…'; }
+  }
+  function atualizarCartao(novo) {
+    const p = fichasMestre.get(novo.id);
+    const velho = pagina.querySelector('[data-pid="' + novo.id + '"]');
+    if (!p || !velho) return false;
+    Object.assign(p, {
+      nome: novo.nome, nivel: novo.nivel, especializacao: novo.especializacao, foto_url: novo.foto_url,
+      humanidade: novo.humanidade, friccao: novo.friccao, pv_atual: novo.pv_atual,
+      intelecto: novo.intelecto, vigor: novo.vigor, motricidade: novo.motricidade,
+      // pv_max é coluna calculada e não vem no aviso do banco: é sempre 10 + 4 × Vigor
+      pv_max: novo.pv_max != null ? novo.pv_max : 10 + 4 * novo.vigor
+    });
+    const cartao = resumoPersonagem(p);
+    cartao.classList.add('atualizou');
+    velho.replaceWith(cartao);
+    return true;
+  }
+  function ligarAoVivo() {
+    let t = null;
+    const tudo = () => { clearTimeout(t); t = setTimeout(() => carregar().catch(e => aviso('#geral', erroMsg(e), 'ruim')), 250); };
+    sb.channel('campanha-' + id)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'personagens', filter: 'campanha_id=eq.' + id }, p => {
+        if (p.eventType === 'UPDATE' && p.new && atualizarCartao(p.new)) return;
+        tudo();   // ficha nova, excluída, ou visão de jogador: refaz a lista
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'campanha_jogadores', filter: 'campanha_id=eq.' + id }, tudo)
+      .subscribe(status => {
+        if (status === 'SUBSCRIBED') { const voltou = !vivoLigado; marcarVivo(true); if (voltou) tudo(); }
+        else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') marcarVivo(false);
+      });
+  }
+
+  try { await carregar(); ligarAoVivo(); }
   catch (e) { aviso('#geral', erroMsg(e), 'ruim'); }
 })();
 </script>

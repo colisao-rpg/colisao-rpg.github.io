@@ -9,7 +9,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#020107">
-<link rel="stylesheet" href="estilo.css?v=202611260100">
+<link rel="stylesheet" href="estilo.css?v=202612031230">
 </head>
 <body>
 <!-- =====================================================================
@@ -176,6 +176,8 @@
   let ligadas = new Set();    // armas já na ficha (ids)
   let pendingFoto = null;     // arquivo escolhido, ainda não enviado
   let sujo = false;           // há alterações não salvas?
+  let salvando = false, ignorarAte = 0;   // para não reagir às minhas próprias gravações
+  let faixa = null;           // aviso "alterada por outra pessoa"
 
   ctx = await exigirLogin('#geral');
   if (!ctx) return;
@@ -436,6 +438,7 @@
     const linha = linhaPersonagem();
     if (!linha.nome) { aviso('#sMsg', 'Preencha o nome do personagem antes de salvar.', 'ruim'); $('#per').focus(); return; }
     const botao = $('#bSalvar'); botao.disabled = true; aviso('#sMsg', 'Salvando...');
+    salvando = true; esconderFaixa();
     let subiu = null, gravou = false;
     try {
       let fotoAntiga = null;
@@ -491,6 +494,7 @@
         // a partir de agora o endereço aponta para esta ficha
         history.replaceState(null, '', 'ficha.html?id=' + id);
         $('#bExcluir').hidden = false;
+        ligarAoVivo();
         const c = await sb.from('campanhas').select('id,nome,mestre_id');
         mostrarSituacao((c.data || []).map(x => Object.assign(x, { souJogador: true })));
       }
@@ -501,6 +505,8 @@
       aviso('#sMsg', erroMsg(e), 'ruim');
     } finally {
       botao.disabled = false;
+      salvando = false;
+      ignorarAte = Date.now() + 2500;   // os avisos das minhas próprias gravações chegam logo depois
     }
   }
   $('#bSalvar').onclick = salvar;
@@ -524,7 +530,47 @@
   };
 
   // ------------------------------------------------------------------
-  try { await carregar(); }
+  // Ao vivo: se outra pessoa (o mestre, ou eu em outro aparelho) salvar esta ficha,
+  // ela atualiza aqui sozinha. Se eu tenho edições não salvas, nada é apagado:
+  // aparece um aviso e eu escolho.
+  // ------------------------------------------------------------------
+  function esconderFaixa() { if (faixa) { faixa.remove(); faixa = null; } }
+  function mostrarFaixa() {
+    if (faixa) return;
+    faixa = el('div', { class: 'msg ruim', role: 'alert', style: 'display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 8px' },
+      el('span', { text: 'Outra pessoa salvou esta ficha agora. Você tem edições não salvas; se salvar, elas vão sobrescrever a versão nova.' }),
+      el('button', { type: 'button', class: 'btn vazado pequeno', text: 'Carregar a versão nova', onclick: async () => {
+        esconderFaixa(); sujo = false; pendingFoto = null; $('#fotoFile').value = '';
+        try { await carregar(); aviso('#sMsg', 'Ficha atualizada com a versão mais recente.', 'bom'); }
+        catch (e) { aviso('#sMsg', erroMsg(e), 'ruim'); }
+      } }));
+    $('#sMsg').before(faixa);
+  }
+  let vivoTimer = null;
+  function chegouAlteracao(p) {
+    if (salvando || Date.now() < ignorarAte) return;
+    if (p && p.eventType === 'DELETE' && p.table === 'personagens') {
+      sujo = false; aviso('#geral', 'Esta ficha foi excluída.', 'ruim'); $('#ficha').hidden = true;
+      setTimeout(() => location.replace('lobby.html'), 2500); return;
+    }
+    clearTimeout(vivoTimer);
+    vivoTimer = setTimeout(async () => {
+      if (salvando || Date.now() < ignorarAte) return;
+      if (sujo) { mostrarFaixa(); return; }
+      try { await carregar(); aviso('#sMsg', 'Ficha atualizada ao vivo.', 'bom'); }
+      catch (e) { aviso('#sMsg', erroMsg(e), 'ruim'); }
+    }, 400);
+  }
+  function ligarAoVivo() {
+    if (!id) return;
+    sb.channel('ficha-' + id)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'personagens', filter: 'id=eq.' + id }, chegouAlteracao)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'inventario', filter: 'personagem_id=eq.' + id }, chegouAlteracao)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'personagem_armas', filter: 'personagem_id=eq.' + id }, chegouAlteracao)
+      .subscribe();
+  }
+
+  try { const ok = await carregar(); if (ok && id) ligarAoVivo(); }
   catch (e) { aviso('#geral', erroMsg(e), 'ruim'); }
 })();
 </script>
