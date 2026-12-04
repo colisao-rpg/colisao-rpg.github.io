@@ -1,5 +1,5 @@
 {
- "versao": 2,
+ "versao": 3,
  "tamanho": 512,
  "provisorio": false,
  "categorias": [
@@ -26,6 +26,56 @@
      "id": "molde",
      "nome": "Molde",
      "arquivo": "molde/corpo-molde.png"
+    },
+    {
+     "id": "pose-1",
+     "nome": "Mão no pescoço",
+     "arquivo": "molde/corpo-pose-1.png"
+    },
+    {
+     "id": "pose-2",
+     "nome": "Mãos atrás",
+     "arquivo": "molde/corpo-pose-2.png"
+    },
+    {
+     "id": "pose-3",
+     "nome": "Coçando a cabeça",
+     "arquivo": "molde/corpo-pose-3.png"
+    },
+    {
+     "id": "pose-4",
+     "nome": "Braços cruzados",
+     "arquivo": "molde/corpo-pose-4.png"
+    },
+    {
+     "id": "pose-5",
+     "nome": "Apontando",
+     "arquivo": "molde/corpo-pose-5.png"
+    },
+    {
+     "id": "pose-6",
+     "nome": "Mãos ao alto",
+     "arquivo": "molde/corpo-pose-6.png"
+    },
+    {
+     "id": "pose-7",
+     "nome": "Gesto aberto",
+     "arquivo": "molde/corpo-pose-7.png"
+    },
+    {
+     "id": "pose-8",
+     "nome": "Mãos na cintura",
+     "arquivo": "molde/corpo-pose-8.png"
+    },
+    {
+     "id": "pose-9",
+     "nome": "De lado",
+     "arquivo": "molde/corpo-pose-9.png"
+    },
+    {
+     "id": "pose-10",
+     "nome": "Continência",
+     "arquivo": "molde/corpo-pose-10.png"
     }
    ]
   }
