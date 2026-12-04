@@ -1,5 +1,5 @@
 {
- "versao": 2,
+ "versao": 3,
  "tamanho": 512,
  "provisorio": false,
  "categorias": [
@@ -26,6 +26,132 @@
      "id": "molde",
      "nome": "Molde",
      "arquivo": "molde/corpo-molde.png"
+    }
+   ]
+  },
+  {
+   "id": "olhos",
+   "nome": "Olhos",
+   "z": 12,
+   "opcional": true,
+   "tingivel": false,
+   "padrao": null,
+   "opcoes": [
+    {
+     "id": "castanhos",
+     "nome": "Castanhos",
+     "arquivo": "molde/olhos-castanhos.png"
+    },
+    {
+     "id": "azuis",
+     "nome": "Azuis",
+     "arquivo": "molde/olhos-azuis.png"
+    },
+    {
+     "id": "verdes",
+     "nome": "Verdes",
+     "arquivo": "molde/olhos-verdes.png"
+    },
+    {
+     "id": "cansados",
+     "nome": "Cansados",
+     "arquivo": "molde/olhos-cansados.png"
+    },
+    {
+     "id": "serios",
+     "nome": "Sérios",
+     "arquivo": "molde/olhos-serios.png"
+    }
+   ]
+  },
+  {
+   "id": "boca",
+   "nome": "Boca",
+   "z": 12,
+   "opcional": true,
+   "tingivel": false,
+   "padrao": null,
+   "opcoes": [
+    {
+     "id": "seria",
+     "nome": "Séria",
+     "arquivo": "molde/boca-seria.png"
+    },
+    {
+     "id": "sorriso-torto",
+     "nome": "Sorriso torto",
+     "arquivo": "molde/boca-sorriso-torto.png"
+    },
+    {
+     "id": "aberta",
+     "nome": "Aberta",
+     "arquivo": "molde/boca-aberta.png"
+    },
+    {
+     "id": "batom",
+     "nome": "Batom",
+     "arquivo": "molde/boca-batom.png"
+    }
+   ]
+  },
+  {
+   "id": "barba",
+   "nome": "Barba",
+   "z": 14,
+   "opcional": true,
+   "tingivel": true,
+   "padrao": null,
+   "opcoes": [
+    {
+     "id": "bigode",
+     "nome": "Bigode",
+     "arquivo": "molde/barba-bigode.png"
+    },
+    {
+     "id": "cavanhaque",
+     "nome": "Cavanhaque",
+     "arquivo": "molde/barba-cavanhaque.png"
+    },
+    {
+     "id": "cheia",
+     "nome": "Barba cheia",
+     "arquivo": "molde/barba-cheia.png"
+    }
+   ],
+   "paleta": [
+    "#1c1410",
+    "#3b2a1e",
+    "#6b4a2e",
+    "#a67c52",
+    "#d8b878",
+    "#8a8a8a",
+    "#c9c9c9",
+    "#9a3b26"
+   ],
+   "corPadrao": "#3b2a1e"
+  },
+  {
+   "id": "extras",
+   "nome": "Extras do rosto",
+   "z": 16,
+   "opcional": true,
+   "tingivel": false,
+   "padrao": null,
+   "opcoes": [
+    {
+     "id": "oculos",
+     "nome": "Óculos",
+     "arquivo": "molde/extra-oculos.png"
+    },
+    {
+     "id": "escuros",
+     "nome": "Óculos escuros",
+     "arquivo": "molde/extra-oculos-escuros.png"
+    },
+    {
+     "id": "cicatriz",
+     "nome": "Cicatriz",
+     "arquivo": "molde/extra-cicatriz.png"
     }
    ]
   }
