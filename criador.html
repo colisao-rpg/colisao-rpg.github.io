@@ -233,17 +233,35 @@
     const atualizaCursor = () => { const c = ativo(); tela.style.touchAction = c ? 'none' : ''; tela.style.cursor = c ? 'grab' : ''; };
     const _painel = desenharPainel;
     desenharPainel = function () { _painel(); atualizaCursor(); };
+    const dedos = new Map();
+    const medida = () => { const [p, q] = [...dedos.values()]; return { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2, d: Math.hypot(q.x - p.x, q.y - p.y) || 1, g: Math.atan2(q.y - p.y, q.x - p.x) * 180 / Math.PI }; };
     tela.addEventListener('pointerdown', ev => {
       const c = ativo(); if (!c) return;
-      arr = { id: ev.pointerId, x: ev.clientX, y: ev.clientY, c }; tela.setPointerCapture(ev.pointerId); tela.style.cursor = 'grabbing'; ev.preventDefault();
+      dedos.set(ev.pointerId, { x: ev.clientX, y: ev.clientY }); tela.setPointerCapture(ev.pointerId);
+      arr = { c, m: dedos.size === 2 ? medida() : { x: ev.clientX, y: ev.clientY } }; tela.style.cursor = 'grabbing'; ev.preventDefault();
     });
     tela.addEventListener('pointermove', ev => {
-      if (!arr || ev.pointerId !== arr.id) return;
+      if (!arr || !dedos.has(ev.pointerId)) return;
+      dedos.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
       const r = tela.getBoundingClientRect(), k = cat.tamanho / r.width, a = sel[arr.c.id].aj = sel[arr.c.id].aj || AJ0();
-      a.dx = Math.max(-150, Math.min(150, a.dx + (ev.clientX - arr.x) * k)); a.dy = Math.max(-150, Math.min(150, a.dy + (ev.clientY - arr.y) * k));
-      arr.x = ev.clientX; arr.y = ev.clientY; mudou();
+      const lim = (v, n, x) => Math.max(n, Math.min(x, v));
+      if (dedos.size >= 2) {
+        const m = medida(); if (!arr.m.d) arr.m = m;
+        a.dx = lim(a.dx + (m.x - arr.m.x) * k, -150, 150); a.dy = lim(a.dy + (m.y - arr.m.y) * k, -150, 150);
+        a.esc = lim(a.esc * (m.d / arr.m.d), 0.4, 2.2);
+        let dg = m.g - arr.m.g; if (dg > 180) dg -= 360; if (dg < -180) dg += 360;
+        a.ang = lim(a.ang + dg, -60, 60); arr.m = m;
+      } else {
+        a.dx = lim(a.dx + (ev.clientX - arr.m.x) * k, -150, 150); a.dy = lim(a.dy + (ev.clientY - arr.m.y) * k, -150, 150);
+        arr.m = { x: ev.clientX, y: ev.clientY };
+      }
+      mudou();
     });
-    const fim = ev => { if (!arr || (ev && ev.pointerId !== arr.id)) return; arr = null; atualizaCursor(); desenharPainel(); };
+    const fim = ev => {
+      if (!arr) return; if (ev) dedos.delete(ev.pointerId);
+      if (dedos.size === 1) { const [p] = [...dedos.values()]; arr.m = { x: p.x, y: p.y }; return; }
+      if (dedos.size === 0) { arr = null; atualizaCursor(); desenharPainel(); }
+    };
     tela.addEventListener('pointerup', fim); tela.addEventListener('pointercancel', fim);
     tela.addEventListener('wheel', ev => {
       const c = ativo(); if (!c) return; ev.preventDefault();
