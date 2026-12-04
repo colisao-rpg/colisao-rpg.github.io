@@ -190,7 +190,7 @@
       onclick: () => { aba = c.id; desenharAbas(); desenharPainel(); }
     })));
   }
-  function desenharPainel() {
+  let desenharPainel = function () {
     const c = cat.categorias.find(x => x.id === aba), p = $('#painel'); p.textContent = '';
     const grade = el('div', { class: 'pecas' });
     if (c.opcional) grade.append(el('button', { type: 'button', class: 'peca', 'aria-pressed': String(!sel[c.id].opcao),
@@ -225,6 +225,32 @@
       p.append(el('p', { class: 'cores-titulo', text: 'Cor' }), cores);
     }
   }
+
+  // ---------- arrastar os olhos direto no desenho ----------
+  ;(function () {
+    let arr = null;
+    const ativo = () => { const c = cat.categorias.find(x => x.id === aba); return c && c.ajustavel && sel[c.id].opcao ? c : null; };
+    const atualizaCursor = () => { const c = ativo(); tela.style.touchAction = c ? 'none' : ''; tela.style.cursor = c ? 'grab' : ''; };
+    const _painel = desenharPainel;
+    desenharPainel = function () { _painel(); atualizaCursor(); };
+    tela.addEventListener('pointerdown', ev => {
+      const c = ativo(); if (!c) return;
+      arr = { id: ev.pointerId, x: ev.clientX, y: ev.clientY, c }; tela.setPointerCapture(ev.pointerId); tela.style.cursor = 'grabbing'; ev.preventDefault();
+    });
+    tela.addEventListener('pointermove', ev => {
+      if (!arr || ev.pointerId !== arr.id) return;
+      const r = tela.getBoundingClientRect(), k = cat.tamanho / r.width, a = sel[arr.c.id].aj = sel[arr.c.id].aj || AJ0();
+      a.dx = Math.max(-150, Math.min(150, a.dx + (ev.clientX - arr.x) * k)); a.dy = Math.max(-150, Math.min(150, a.dy + (ev.clientY - arr.y) * k));
+      arr.x = ev.clientX; arr.y = ev.clientY; mudou();
+    });
+    const fim = ev => { if (!arr || (ev && ev.pointerId !== arr.id)) return; arr = null; atualizaCursor(); desenharPainel(); };
+    tela.addEventListener('pointerup', fim); tela.addEventListener('pointercancel', fim);
+    tela.addEventListener('wheel', ev => {
+      const c = ativo(); if (!c) return; ev.preventDefault();
+      const a = sel[c.id].aj = sel[c.id].aj || AJ0();
+      a.esc = Math.max(0.4, Math.min(2.2, a.esc * (ev.deltaY < 0 ? 1.05 : 0.95))); mudou();
+    }, { passive: false });
+  })();
 
   // ---------- botões ----------
   $('#circulo').onchange = ev => caixa.classList.toggle('circulo', ev.target.checked);
