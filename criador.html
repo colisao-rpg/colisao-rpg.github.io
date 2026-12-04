@@ -107,7 +107,7 @@
     const o = s && s.opcao ? opcaoDe(c, s.opcao) : null;
     if (!o) return null;
     const img = await carregarImagem(o.arquivo);
-    if (c.ajustavel) return posicionar(img, c, tam);
+    if (c.ajustavel) return posicionar(img, c, tam, o.iris ? await carregarImagem(o.iris) : null, s.cor);
     return tingeOpcao(c, o) && s.cor ? tingir(img, s.cor, tam) : img;
   }
   // posição, giro e tamanho do rosto: o padrão vem do corpo escolhido (opção.rosto); o ajuste do usuário soma por cima
@@ -117,13 +117,17 @@
     const o = cc && sel.corpo && sel.corpo.opcao ? opcaoDe(cc, sel.corpo.opcao) : null;
     return (o && o.rosto) || { x: 200, y: 160, ang: 0, esc: 0.16 };
   }
-  function posicionar(img, c, tam) {
+  function posicionar(img, c, tam, iris, cor) {
     const b = baseRosto(), a = sel[c.id].aj || AJ0(), k = tam / cat.tamanho;
+    // peça do olho: desenho + íris pintada na cor escolhida (se o desenho tiver íris separada)
+    const fonte = document.createElement('canvas'); fonte.width = fonte.height = cat.tamanho;
+    const f = fonte.getContext('2d'); f.drawImage(img, 0, 0, cat.tamanho, cat.tamanho);
+    if (iris && cor) f.drawImage(tingir(iris, cor, cat.tamanho), 0, 0);
     const cv = document.createElement('canvas'); cv.width = cv.height = tam;
     const x = cv.getContext('2d'), w = cat.tamanho * b.esc * a.esc * k;
     x.translate((b.x + a.dx) * k, (b.y + a.dy) * k);
     x.rotate((b.ang + a.ang) * Math.PI / 180);
-    x.drawImage(img, -w / 2, -w / 2, w, w);
+    x.drawImage(fonte, -w / 2, -w / 2, w, w);
     return cv;
   }
   async function desenhar() {
@@ -168,7 +172,11 @@
     const cv = document.createElement('canvas'); cv.width = cv.height = 128;
     carregarImagem(o.arquivo).then(img => {
       const x = cv.getContext('2d');
-      if (c.ajustavel) { x.drawImage(img, 50, 190, 412, 132, 0, 34, 128, 41); return; }
+      if (c.ajustavel) {
+        x.drawImage(img, 50, 190, 412, 132, 0, 34, 128, 41);
+        if (o.iris && sel[c.id].cor) carregarImagem(o.iris).then(ir => x.drawImage(tingir(ir, sel[c.id].cor, 512), 50, 190, 412, 132, 0, 34, 128, 41)).catch(() => {});
+        return;
+      }
       x.drawImage(tingeOpcao(c, o) && sel[c.id].cor ? tingir(img, sel[c.id].cor, 128) : img, 0, 0, 128, 128);
     }).catch(() => {});
     return cv;
