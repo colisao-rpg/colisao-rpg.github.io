@@ -182,6 +182,7 @@
     e.classList.toggle('movel', !!podeMover(t));
     e.classList.toggle('oculto', !!t.oculto);
     e.classList.toggle('selecionado', selecionado === t.id);
+    { const f = t.personagem_id ? fichasInfo.get(String(t.personagem_id)) : null; e.classList.toggle('puro', !!(f ? f.token_url : t.imagem_url)); }   // token gerado no site: só a imagem, sem borda nem fundo
     // conteúdo só é refeito se mudou
     const imagem = imagemDoToken(t);
     const chave = (imagem || '') + '|' + t.nome;

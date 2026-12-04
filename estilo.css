@@ -313,4 +313,5 @@ dialog.confirmar .acoes{display:flex;gap:10px;justify-content:flex-end;flex-wrap
 /* Token da mesa (ficha.html): prévia redonda, como aparece no tabletop */
 .foto .moldura.token{width:96px;height:96px;border-radius:50%;border-style:solid;font-size:12px;padding:6px}
 .foto .moldura.token img.sem-token{opacity:.5}
+.foto .moldura.token:has(img:not(.sem-token)){border:0;background:transparent}
 .foto.token-bloco{margin-top:-4px}
