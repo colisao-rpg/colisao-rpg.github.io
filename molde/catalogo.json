@@ -1,5 +1,5 @@
 {
- "versao": 7,
+ "versao": 9,
  "tamanho": 512,
  "provisorio": false,
  "categorias": [
@@ -31,7 +31,8 @@
       "y": 164,
       "ang": -16,
       "esc": 0.18
-     }
+     },
+     "topo": "molde/nariz-molde.png"
     },
     {
      "id": "pose-1",
@@ -158,97 +159,161 @@
      "id": "olhos-1",
      "nome": "Olhos 1",
      "arquivo": "molde/olhos-1.png",
-     "iris": "molde/olhos-1-iris.png"
+     "iris": "molde/olhos-1-iris.png",
+     "vazio": "molde/olhos-1-vazio.png",
+     "linhas": "molde/olhos-1-linhas.png",
+     "vao": "molde/olhos-1-vao.png",
+     "raio": 24.6
     },
     {
      "id": "olhos-2",
      "nome": "Olhos 2",
      "arquivo": "molde/olhos-2.png",
-     "iris": "molde/olhos-2-iris.png"
+     "iris": "molde/olhos-2-iris.png",
+     "vazio": "molde/olhos-2-vazio.png",
+     "linhas": "molde/olhos-2-linhas.png",
+     "vao": "molde/olhos-2-vao.png",
+     "raio": 19.7
     },
     {
      "id": "olhos-3",
      "nome": "Olhos 3",
      "arquivo": "molde/olhos-3.png",
-     "iris": "molde/olhos-3-iris.png"
+     "iris": "molde/olhos-3-iris.png",
+     "vazio": "molde/olhos-3-vazio.png",
+     "linhas": "molde/olhos-3-linhas.png",
+     "vao": "molde/olhos-3-vao.png",
+     "raio": 22.1
     },
     {
      "id": "olhos-4",
      "nome": "Olhos 4",
      "arquivo": "molde/olhos-4.png",
-     "iris": "molde/olhos-4-iris.png"
+     "iris": "molde/olhos-4-iris.png",
+     "vazio": "molde/olhos-4-vazio.png",
+     "linhas": "molde/olhos-4-linhas.png",
+     "vao": "molde/olhos-4-vao.png",
+     "raio": 25.6
     },
     {
      "id": "olhos-5",
      "nome": "Olhos 5",
      "arquivo": "molde/olhos-5.png",
-     "iris": "molde/olhos-5-iris.png"
+     "iris": "molde/olhos-5-iris.png",
+     "vazio": "molde/olhos-5-vazio.png",
+     "linhas": "molde/olhos-5-linhas.png",
+     "vao": "molde/olhos-5-vao.png",
+     "raio": 25.4
     },
     {
      "id": "olhos-6",
      "nome": "Olhos 6",
      "arquivo": "molde/olhos-6.png",
-     "iris": "molde/olhos-6-iris.png"
+     "iris": "molde/olhos-6-iris.png",
+     "vazio": "molde/olhos-6-vazio.png",
+     "linhas": "molde/olhos-6-linhas.png",
+     "vao": "molde/olhos-6-vao.png",
+     "raio": 22.3
     },
     {
      "id": "olhos-7",
      "nome": "Olhos 7",
      "arquivo": "molde/olhos-7.png",
-     "iris": "molde/olhos-7-iris.png"
+     "iris": "molde/olhos-7-iris.png",
+     "vazio": "molde/olhos-7-vazio.png",
+     "linhas": "molde/olhos-7-linhas.png",
+     "vao": "molde/olhos-7-vao.png",
+     "raio": 18.3
     },
     {
      "id": "olhos-8",
      "nome": "Olhos 8",
      "arquivo": "molde/olhos-8.png",
-     "iris": "molde/olhos-8-iris.png"
+     "iris": "molde/olhos-8-iris.png",
+     "vazio": "molde/olhos-8-vazio.png",
+     "linhas": "molde/olhos-8-linhas.png",
+     "vao": "molde/olhos-8-vao.png",
+     "raio": 25.8
     },
     {
      "id": "olhos-9",
      "nome": "Olhos 9",
      "arquivo": "molde/olhos-9.png",
-     "iris": "molde/olhos-9-iris.png"
+     "iris": "molde/olhos-9-iris.png",
+     "vazio": "molde/olhos-9-vazio.png",
+     "linhas": "molde/olhos-9-linhas.png",
+     "vao": "molde/olhos-9-vao.png",
+     "raio": 21.6
     },
     {
      "id": "olhos-10",
      "nome": "Olhos 10",
      "arquivo": "molde/olhos-10.png",
-     "iris": "molde/olhos-10-iris.png"
+     "iris": "molde/olhos-10-iris.png",
+     "vazio": "molde/olhos-10-vazio.png",
+     "linhas": "molde/olhos-10-linhas.png",
+     "vao": "molde/olhos-10-vao.png",
+     "raio": 17.7
     },
     {
      "id": "olhos-11",
      "nome": "Olhos 11",
      "arquivo": "molde/olhos-11.png",
-     "iris": "molde/olhos-11-iris.png"
+     "iris": "molde/olhos-11-iris.png",
+     "vazio": "molde/olhos-11-vazio.png",
+     "linhas": "molde/olhos-11-linhas.png",
+     "vao": "molde/olhos-11-vao.png",
+     "raio": 19.2
     },
     {
      "id": "olhos-12",
      "nome": "Olhos 12",
      "arquivo": "molde/olhos-12.png",
-     "iris": "molde/olhos-12-iris.png"
+     "iris": "molde/olhos-12-iris.png",
+     "vazio": "molde/olhos-12-vazio.png",
+     "linhas": "molde/olhos-12-linhas.png",
+     "vao": "molde/olhos-12-vao.png",
+     "raio": 26.2
     },
     {
      "id": "olhos-13",
      "nome": "Olhos 13",
      "arquivo": "molde/olhos-13.png",
-     "iris": "molde/olhos-13-iris.png"
+     "iris": "molde/olhos-13-iris.png",
+     "vazio": "molde/olhos-13-vazio.png",
+     "linhas": "molde/olhos-13-linhas.png",
+     "vao": "molde/olhos-13-vao.png",
+     "raio": 26.2
     },
     {
      "id": "olhos-14",
      "nome": "Olhos 14",
      "arquivo": "molde/olhos-14.png",
-     "iris": "molde/olhos-14-iris.png"
+     "iris": "molde/olhos-14-iris.png",
+     "vazio": "molde/olhos-14-vazio.png",
+     "linhas": "molde/olhos-14-linhas.png",
+     "vao": "molde/olhos-14-vao.png",
+     "raio": 25.8
     },
     {
      "id": "olhos-15",
      "nome": "Olhos 15",
      "arquivo": "molde/olhos-15.png",
-     "iris": "molde/olhos-15-iris.png"
+     "iris": "molde/olhos-15-iris.png",
+     "vazio": "molde/olhos-15-vazio.png",
+     "linhas": "molde/olhos-15-linhas.png",
+     "vao": "molde/olhos-15-vao.png",
+     "raio": 26.0
     },
     {
      "id": "olhos-16",
      "nome": "Olhos 16",
      "arquivo": "molde/olhos-16.png",
-     "iris": "molde/olhos-16-iris.png"
+     "iris": "molde/olhos-16-iris.png",
+     "vazio": "molde/olhos-16-vazio.png",
+     "linhas": "molde/olhos-16-linhas.png",
+     "vao": "molde/olhos-16-vao.png",
+     "raio": 25.1
     },
     {
      "id": "olhos-17",
