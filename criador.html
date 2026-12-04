@@ -107,7 +107,24 @@
     const o = s && s.opcao ? opcaoDe(c, s.opcao) : null;
     if (!o) return null;
     const img = await carregarImagem(o.arquivo);
+    if (c.ajustavel) return posicionar(img, c, tam);
     return tingeOpcao(c, o) && s.cor ? tingir(img, s.cor, tam) : img;
+  }
+  // posição, giro e tamanho do rosto: o padrão vem do corpo escolhido (opção.rosto); o ajuste do usuário soma por cima
+  const AJ0 = () => ({ dx: 0, dy: 0, ang: 0, esc: 1 });
+  function baseRosto() {
+    const cc = cat.categorias.find(x => x.id === 'corpo');
+    const o = cc && sel.corpo && sel.corpo.opcao ? opcaoDe(cc, sel.corpo.opcao) : null;
+    return (o && o.rosto) || { x: 200, y: 160, ang: 0, esc: 0.16 };
+  }
+  function posicionar(img, c, tam) {
+    const b = baseRosto(), a = sel[c.id].aj || AJ0(), k = tam / cat.tamanho;
+    const cv = document.createElement('canvas'); cv.width = cv.height = tam;
+    const x = cv.getContext('2d'), w = cat.tamanho * b.esc * a.esc * k;
+    x.translate((b.x + a.dx) * k, (b.y + a.dy) * k);
+    x.rotate((b.ang + a.ang) * Math.PI / 180);
+    x.drawImage(img, -w / 2, -w / 2, w, w);
+    return cv;
   }
   async function desenhar() {
     const n = ++seq, T = cat.tamanho;
@@ -128,7 +145,7 @@
   // ---------- receita ----------
   function padrao() {
     sel = {};
-    cat.categorias.forEach(c => { sel[c.id] = { opcao: c.padrao && opcaoDe(c, c.padrao) ? c.padrao : null, cor: c.corPadrao || (c.paleta && c.paleta[0]) || null }; });
+    cat.categorias.forEach(c => { sel[c.id] = { opcao: c.padrao && opcaoDe(c, c.padrao) ? c.padrao : null, cor: c.corPadrao || (c.paleta && c.paleta[0]) || null, aj: AJ0() }; });
   }
   function aplicarReceita(r) {
     padrao();
@@ -138,6 +155,10 @@
       if (s.opcao === null && c.opcional) sel[c.id].opcao = null;
       else if (opcaoDe(c, s.opcao)) sel[c.id].opcao = s.opcao;
       if (typeof s.cor === 'string' && COR_OK.test(s.cor)) sel[c.id].cor = s.cor;
+      if (s.aj && typeof s.aj === 'object') {
+        const n = (v, mn, mx, d) => (typeof v === 'number' && isFinite(v)) ? Math.min(mx, Math.max(mn, v)) : d;
+        sel[c.id].aj = { dx: n(s.aj.dx, -150, 150, 0), dy: n(s.aj.dy, -150, 150, 0), ang: n(s.aj.ang, -90, 90, 0), esc: n(s.aj.esc, 0.3, 3, 1) };
+      }
     });
   }
   const receita = () => ({ v: cat.versao || 1, sel: JSON.parse(JSON.stringify(sel)) });
@@ -147,6 +168,7 @@
     const cv = document.createElement('canvas'); cv.width = cv.height = 128;
     carregarImagem(o.arquivo).then(img => {
       const x = cv.getContext('2d');
+      if (c.ajustavel) { x.drawImage(img, 50, 190, 412, 132, 0, 34, 128, 41); return; }
       x.drawImage(tingeOpcao(c, o) && sel[c.id].cor ? tingir(img, sel[c.id].cor, 128) : img, 0, 0, 128, 128);
     }).catch(() => {});
     return cv;
@@ -170,6 +192,19 @@
       onclick: () => { sel[c.id].opcao = o.id; mudou(); desenharPainel(); } }, miniatura(c, o), o.nome)));
     p.append(grade);
     const oSel = sel[c.id].opcao ? opcaoDe(c, sel[c.id].opcao) : null;
+    if (c.ajustavel && oSel) {
+      const a = sel[c.id].aj = sel[c.id].aj || AJ0();
+      const campo = (rot, chave, mn, mx, passo, fmt) => {
+        const v = el('output', { text: fmt(a[chave]) });
+        const r = el('input', { type: 'range', min: mn, max: mx, step: passo, value: a[chave], 'aria-label': rot });
+        r.addEventListener('input', () => { a[chave] = parseFloat(r.value); v.textContent = fmt(a[chave]); mudou(); });
+        return el('label', { class: 'ajuste' }, el('span', { text: rot }), r, v);
+      };
+      p.append(el('p', { class: 'cores-titulo', text: 'Ajustar no rosto' }), el('div', { class: 'ajustes' },
+        campo('Horizontal', 'dx', -60, 60, 1, v => v + ''), campo('Vertical', 'dy', -60, 60, 1, v => v + ''),
+        campo('Giro', 'ang', -60, 60, 1, v => v + '°'), campo('Tamanho', 'esc', 0.4, 2.2, 0.02, v => Math.round(v * 100) + '%'),
+        el('button', { type: 'button', class: 'btn vazado', text: 'Zerar ajuste', onclick: () => { sel[c.id].aj = AJ0(); mudou(); desenharPainel(); } })));
+    }
     if (c.tingivel && !(oSel && oSel.tingivel === false)) {
       const cores = el('div', { class: 'cores' });
       (c.paleta || []).forEach(h => cores.append(el('button', { type: 'button', class: 'cor', style: 'background:' + h,

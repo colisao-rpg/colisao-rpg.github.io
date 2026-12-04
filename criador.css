@@ -38,3 +38,8 @@
 .cor[aria-pressed=true] { border-color: var(--luz); box-shadow: 0 0 0 2px var(--violeta); }
 .cores input[type=color] { width: 44px; height: 36px; padding: 2px; border-radius: 8px; border: 1px solid var(--veio); background: var(--campo); cursor: pointer; }
 .criador-aviso { margin: 10px 0 0; color: var(--nevoa); font-size: 14px; }
+
+.ajustes{display:grid;gap:.5rem;margin:.4rem 0 1rem}
+.ajuste{display:grid;grid-template-columns:5.5rem 1fr 3.2rem;align-items:center;gap:.5rem;font-size:.9rem}
+.ajuste input[type=range]{width:100%;min-width:0}
+.ajuste output{text-align:right;opacity:.8;font-variant-numeric:tabular-nums}

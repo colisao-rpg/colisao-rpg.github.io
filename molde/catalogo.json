@@ -1,5 +1,5 @@
 {
- "versao": 3,
+ "versao": 4,
  "tamanho": 512,
  "provisorio": false,
  "categorias": [
@@ -25,57 +25,224 @@
     {
      "id": "molde",
      "nome": "Molde",
-     "arquivo": "molde/corpo-molde.png"
+     "arquivo": "molde/corpo-molde.png",
+     "rosto": {
+      "x": 198,
+      "y": 164,
+      "ang": -16,
+      "esc": 0.18
+     }
     },
     {
      "id": "pose-1",
      "nome": "Mão no pescoço",
-     "arquivo": "molde/corpo-pose-1.png"
+     "arquivo": "molde/corpo-pose-1.png",
+     "rosto": {
+      "x": 244,
+      "y": 76,
+      "ang": -15,
+      "esc": 0.111
+     }
     },
     {
      "id": "pose-2",
      "nome": "Mãos atrás",
-     "arquivo": "molde/corpo-pose-2.png"
+     "arquivo": "molde/corpo-pose-2.png",
+     "rosto": {
+      "x": 238,
+      "y": 127,
+      "ang": -16,
+      "esc": 0.155
+     }
     },
     {
      "id": "pose-3",
      "nome": "Coçando a cabeça",
-     "arquivo": "molde/corpo-pose-3.png"
+     "arquivo": "molde/corpo-pose-3.png",
+     "rosto": {
+      "x": 272,
+      "y": 99,
+      "ang": -19,
+      "esc": 0.13
+     }
     },
     {
      "id": "pose-4",
      "nome": "Braços cruzados",
-     "arquivo": "molde/corpo-pose-4.png"
+     "arquivo": "molde/corpo-pose-4.png",
+     "rosto": {
+      "x": 239,
+      "y": 123,
+      "ang": -17,
+      "esc": 0.162
+     }
     },
     {
      "id": "pose-5",
      "nome": "Apontando",
-     "arquivo": "molde/corpo-pose-5.png"
+     "arquivo": "molde/corpo-pose-5.png",
+     "rosto": {
+      "x": 229,
+      "y": 109,
+      "ang": -17,
+      "esc": 0.162
+     }
     },
     {
      "id": "pose-6",
      "nome": "Mãos ao alto",
-     "arquivo": "molde/corpo-pose-6.png"
+     "arquivo": "molde/corpo-pose-6.png",
+     "rosto": {
+      "x": 265,
+      "y": 140,
+      "ang": -10,
+      "esc": 0.139
+     }
     },
     {
      "id": "pose-7",
      "nome": "Gesto aberto",
-     "arquivo": "molde/corpo-pose-7.png"
+     "arquivo": "molde/corpo-pose-7.png",
+     "rosto": {
+      "x": 285,
+      "y": 84,
+      "ang": -4,
+      "esc": 0.139
+     }
     },
     {
      "id": "pose-8",
      "nome": "Mãos na cintura",
-     "arquivo": "molde/corpo-pose-8.png"
+     "arquivo": "molde/corpo-pose-8.png",
+     "rosto": {
+      "x": 244,
+      "y": 80,
+      "ang": -4,
+      "esc": 0.139
+     }
     },
     {
      "id": "pose-9",
      "nome": "De lado",
-     "arquivo": "molde/corpo-pose-9.png"
+     "arquivo": "molde/corpo-pose-9.png",
+     "rosto": {
+      "x": 251,
+      "y": 82,
+      "ang": -5,
+      "esc": 0.093
+     }
     },
     {
      "id": "pose-10",
      "nome": "Continência",
-     "arquivo": "molde/corpo-pose-10.png"
+     "arquivo": "molde/corpo-pose-10.png",
+     "rosto": {
+      "x": 277,
+      "y": 76,
+      "ang": -10,
+      "esc": 0.134
+     }
+    }
+   ]
+  },
+  {
+   "id": "olhos",
+   "nome": "Olhos",
+   "z": 15,
+   "opcional": true,
+   "tingivel": false,
+   "ajustavel": true,
+   "padrao": null,
+   "opcoes": [
+    {
+     "id": "olhos-1",
+     "nome": "Calmos",
+     "arquivo": "molde/olhos-1.png"
+    },
+    {
+     "id": "olhos-2",
+     "nome": "Afiados",
+     "arquivo": "molde/olhos-2.png"
+    },
+    {
+     "id": "olhos-3",
+     "nome": "Arregalados",
+     "arquivo": "molde/olhos-3.png"
+    },
+    {
+     "id": "olhos-4",
+     "nome": "Assustados",
+     "arquivo": "molde/olhos-4.png"
+    },
+    {
+     "id": "olhos-5",
+     "nome": "Cansados",
+     "arquivo": "molde/olhos-5.png"
+    },
+    {
+     "id": "olhos-6",
+     "nome": "Ameaçadores",
+     "arquivo": "molde/olhos-6.png"
+    },
+    {
+     "id": "olhos-7",
+     "nome": "Irritados",
+     "arquivo": "molde/olhos-7.png"
+    },
+    {
+     "id": "olhos-8",
+     "nome": "Desconfiados",
+     "arquivo": "molde/olhos-8.png"
+    },
+    {
+     "id": "olhos-9",
+     "nome": "De lado",
+     "arquivo": "molde/olhos-9.png"
+    },
+    {
+     "id": "olhos-10",
+     "nome": "Sérios",
+     "arquivo": "molde/olhos-10.png"
+    },
+    {
+     "id": "olhos-11",
+     "nome": "Furiosos",
+     "arquivo": "molde/olhos-11.png"
+    },
+    {
+     "id": "olhos-12",
+     "nome": "Sonolentos",
+     "arquivo": "molde/olhos-12.png"
+    },
+    {
+     "id": "olhos-13",
+     "nome": "Suaves",
+     "arquivo": "molde/olhos-13.png"
+    },
+    {
+     "id": "olhos-14",
+     "nome": "Meigos",
+     "arquivo": "molde/olhos-14.png"
+    },
+    {
+     "id": "olhos-15",
+     "nome": "Frios",
+     "arquivo": "molde/olhos-15.png"
+    },
+    {
+     "id": "olhos-16",
+     "nome": "Espinhosos",
+     "arquivo": "molde/olhos-16.png"
+    },
+    {
+     "id": "olhos-17",
+     "nome": "Brilhantes",
+     "arquivo": "molde/olhos-17.png"
+    },
+    {
+     "id": "olhos-18",
+     "nome": "Traço fino",
+     "arquivo": "molde/olhos-18.png"
     }
    ]
   }
