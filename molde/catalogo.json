@@ -1,5 +1,5 @@
 {
- "versao": 6,
+ "versao": 7,
  "tamanho": 512,
  "provisorio": false,
  "categorias": [
@@ -156,103 +156,103 @@
    "opcoes": [
     {
      "id": "olhos-1",
-     "nome": "Calmos",
+     "nome": "Olhos 1",
      "arquivo": "molde/olhos-1.png",
      "iris": "molde/olhos-1-iris.png"
     },
     {
      "id": "olhos-2",
-     "nome": "Furiosos",
+     "nome": "Olhos 2",
      "arquivo": "molde/olhos-2.png",
      "iris": "molde/olhos-2-iris.png"
     },
     {
      "id": "olhos-3",
-     "nome": "Arregalado",
+     "nome": "Olhos 3",
      "arquivo": "molde/olhos-3.png",
      "iris": "molde/olhos-3-iris.png"
     },
     {
      "id": "olhos-4",
-     "nome": "Pesados",
+     "nome": "Olhos 4",
      "arquivo": "molde/olhos-4.png",
      "iris": "molde/olhos-4-iris.png"
     },
     {
      "id": "olhos-5",
-     "nome": "Sonolentos",
+     "nome": "Olhos 5",
      "arquivo": "molde/olhos-5.png",
      "iris": "molde/olhos-5-iris.png"
     },
     {
      "id": "olhos-6",
-     "nome": "Frios",
+     "nome": "Olhos 6",
      "arquivo": "molde/olhos-6.png",
      "iris": "molde/olhos-6-iris.png"
     },
     {
      "id": "olhos-7",
-     "nome": "Cortantes",
+     "nome": "Olhos 7",
      "arquivo": "molde/olhos-7.png",
      "iris": "molde/olhos-7-iris.png"
     },
     {
      "id": "olhos-8",
-     "nome": "Ameaçadores",
+     "nome": "Olhos 8",
      "arquivo": "molde/olhos-8.png",
      "iris": "molde/olhos-8-iris.png"
     },
     {
      "id": "olhos-9",
-     "nome": "Cansados",
+     "nome": "Olhos 9",
      "arquivo": "molde/olhos-9.png",
      "iris": "molde/olhos-9-iris.png"
     },
     {
      "id": "olhos-10",
-     "nome": "Desconfiados",
+     "nome": "Olhos 10",
      "arquivo": "molde/olhos-10.png",
      "iris": "molde/olhos-10-iris.png"
     },
     {
      "id": "olhos-11",
-     "nome": "Caídos",
+     "nome": "Olhos 11",
      "arquivo": "molde/olhos-11.png",
      "iris": "molde/olhos-11-iris.png"
     },
     {
      "id": "olhos-12",
-     "nome": "Neutros",
+     "nome": "Olhos 12",
      "arquivo": "molde/olhos-12.png",
      "iris": "molde/olhos-12-iris.png"
     },
     {
      "id": "olhos-13",
-     "nome": "Doces",
+     "nome": "Olhos 13",
      "arquivo": "molde/olhos-13.png",
      "iris": "molde/olhos-13-iris.png"
     },
     {
      "id": "olhos-14",
-     "nome": "Sedutores",
+     "nome": "Olhos 14",
      "arquivo": "molde/olhos-14.png",
      "iris": "molde/olhos-14-iris.png"
     },
     {
      "id": "olhos-15",
-     "nome": "Cílios longos",
+     "nome": "Olhos 15",
      "arquivo": "molde/olhos-15.png",
      "iris": "molde/olhos-15-iris.png"
     },
     {
      "id": "olhos-16",
-     "nome": "Vivos",
+     "nome": "Olhos 16",
      "arquivo": "molde/olhos-16.png",
      "iris": "molde/olhos-16-iris.png"
     },
     {
      "id": "olhos-17",
-     "nome": "Só contorno",
+     "nome": "Olhos 17",
      "arquivo": "molde/olhos-17.png",
      "tingivel": false
     }
