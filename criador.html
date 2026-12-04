@@ -129,7 +129,8 @@
       // olhar: o olho vazio (sem íris), a íris deslocada e recortada pelo vão do olho, e por cima as linhas das pálpebras
       f.drawImage(ext.vazio, 0, 0, T, T);
       const ti = document.createElement('canvas'); ti.width = ti.height = T; const tx = ti.getContext('2d');
-      tx.drawImage(cor ? tingir(iris, cor, T) : iris, (a.ox || 0) * ext.raio * 0.6, (a.oy || 0) * ext.raio * 0.45, T, T);
+      const gx = Math.max(-1, Math.min(1, (a.ox || 0) + (b.olhar ? b.olhar[0] : 0))), gy = Math.max(-1, Math.min(1, (a.oy || 0) + (b.olhar ? b.olhar[1] : 0)));   // olhar padrão = direção do corpo
+      tx.drawImage(cor ? tingir(iris, cor, T) : iris, gx * ext.raio * 0.6, gy * ext.raio * 0.45, T, T);
       tx.globalCompositeOperation = 'destination-in'; tx.drawImage(ext.vao, 0, 0, T, T);
       f.drawImage(ti, 0, 0); f.drawImage(ext.linhas, 0, 0, T, T);
     } else {
@@ -140,6 +141,7 @@
     const x = cv.getContext('2d'), w = cat.tamanho * b.esc * a.esc * k;
     x.translate((b.x + a.dx) * k, (b.y + a.dy) * k);
     x.rotate((b.ang + a.ang) * Math.PI / 180);
+    x.scale(b.lar || 1, b.ach || 1);      // perspectiva da cabeça do corpo escolhido
     x.drawImage(fonte, -w / 2, -w / 2, w, w);
     return cv;
   }
