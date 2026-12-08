@@ -206,3 +206,22 @@ function confirmarExclusao({ titulo, texto, rotulo = 'Confirmar exclusão' }) {
     bCancelar.focus();   // o foco começa em Cancelar: Enter sem querer não apaga
   });
 }
+
+/* Botão "← Voltar" no topo (volta à página anterior; sem histórico, vai ao lobby) */
+(function () {
+  function iniciar() {
+    var pg = location.pathname.split('/').pop() || 'index.html';
+    if (pg === 'lobby.html' || pg === 'index.html') return;
+    var quem = document.querySelector('.topo .quem, .mesa-topo .quem');
+    if (!quem || document.getElementById('voltar-pagina')) return;
+    var b = document.createElement('button');
+    b.type = 'button'; b.id = 'voltar-pagina'; b.className = 'btn vazado pequeno'; b.textContent = '← Voltar';
+    b.addEventListener('click', function () {
+      var mesmo = false;
+      try { mesmo = document.referrer && new URL(document.referrer).origin === location.origin; } catch (e) {}
+      if (mesmo && history.length > 1) history.back(); else location.href = 'lobby.html';
+    });
+    quem.insertBefore(b, quem.firstChild);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iniciar); else iniciar();
+})();
