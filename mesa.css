@@ -118,6 +118,17 @@ dialog.mesa-dialogo .duas { display: grid; grid-template-columns: 1fr 1fr; gap: 
 .lista-mapas .btn { padding: 5px 9px; font-size: 13px; }
 .mesa-dica { color: var(--nevoa); font-size: 14px; margin: 6px 0 0; }
 
+/* biblioteca de monstros (só o mestre) */
+.monstros-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 10px; }
+.monstro { display: flex; flex-direction: column; gap: 6px; border: 1px solid var(--veio); border-radius: 10px; padding: 6px; background: var(--campo); }
+.monstro-img { aspect-ratio: 1; padding: 4px; border: 0; border-radius: 8px; cursor: pointer;
+  background: repeating-conic-gradient(#2a2038 0 25%, #1d1529 0 50%) 0 0 / 16px 16px; }
+.monstro-img img { width: 100%; height: 100%; object-fit: contain; display: block; pointer-events: none; }
+dialog.mesa-dialogo .monstro-nome { margin: 0; padding: 4px 6px; font-size: 14px; }
+.monstro-acoes { display: flex; gap: 6px; }
+.monstro-acoes .btn { padding: 5px 9px; font-size: 13px; }
+.monstro-acoes .btn:first-child { flex: 1; }
+
 @media (max-width: 560px) {
   .mesa-topo .marca { font-size: 17px; }
   .mesa-barra .btn { padding: 6px 8px; font-size: 13px; }

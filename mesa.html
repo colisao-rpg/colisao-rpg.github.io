@@ -562,7 +562,7 @@
       el('button', { type: 'button', class: 'btn vazado', text: 'Centralizar', onclick: centralizar }),
       el('span', { class: 'sep' }));
     if (mapa) barra.append(el('button', { type: 'button', class: 'btn', text: souMestre ? '+ Peça' : '+ Minha peça', onclick: dialogoToken }));
-    if (souMestre) barra.append(el('button', { type: 'button', class: 'btn vazado', text: 'Mapas', onclick: dialogoMapas }));
+    if (souMestre) barra.append(el('button', { type: 'button', class: 'btn vazado', text: 'Monstros', onclick: dialogoMonstros }), el('button', { type: 'button', class: 'btn vazado', text: 'Mapas', onclick: dialogoMapas }));
   }
 
   // ---------- janelas ----------
@@ -751,6 +751,116 @@
     d = abrirDialogo(el('h3', { text: 'Mapas' }), corpo, aviso2,
       el('div', { class: 'acoes' }, el('button', { type: 'button', class: 'btn vazado', text: 'Fechar', onclick: () => d.close() })));
     lista();
+  }
+
+  // ---------- monstros e NPCs (só o mestre) ----------
+  // Reduz a imagem (máx. 512 px no lado maior) e guarda como PNG, mantendo a transparência.
+  async function prepararCriatura(arquivo) {
+    if (!TIPOS[arquivo.type]) throw new Error(arquivo.name + ': use PNG, JPG, WEBP ou GIF.');
+    if (arquivo.size > MAPA_MAX) throw new Error(arquivo.name + ': arquivo grande demais (máximo 20 MB).');
+    const url = URL.createObjectURL(arquivo);
+    try {
+      const img = await new Promise((ok, falha) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => falha(new Error(arquivo.name + ': não foi possível ler a imagem.')); i.src = url; });
+      const k = Math.min(1, 512 / Math.max(img.naturalWidth, img.naturalHeight));
+      const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(img.naturalWidth * k)); c.height = Math.max(1, Math.round(img.naturalHeight * k));
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      return await new Promise((ok, falha) => c.toBlob(b => b ? ok(b) : falha(new Error(arquivo.name + ': falha ao converter.')), 'image/png'));
+    } finally { URL.revokeObjectURL(url); }
+  }
+
+  async function dialogoMonstros() {
+    if (!souMestre) return;
+    let lista = [], d;
+    const aviso3 = el('p', { class: 'msg', role: 'status' });
+    const grade = el('div', { class: 'monstros-grade' });
+    const tam = el('select', { id: 'mTam' }, [0.5, 1, 2, 3, 4].map(v => el('option', { value: v, text: v + (v === 1 ? ' casa' : ' casas') })));
+    tam.value = '1';
+    const escondido = el('input', { type: 'checkbox', id: 'mEsc' });
+    const arq = el('input', { type: 'file', id: 'mArqs', accept: 'image/png,image/jpeg,image/webp,image/gif', multiple: '', hidden: '' });
+
+    function livre(x, y) { for (const t of tokens.values()) if (t.mapa_id === mapa.id && t.x === x && t.y === y) return false; return true; }
+    async function colocar(m) {
+      if (!mapa) { aviso(aviso3, 'Abra um mapa antes de colocar criaturas.', 'ruim'); return; }
+      const r0 = janela.getBoundingClientRect(), c = paraMundo(r0.left + r0.width / 2, r0.top + r0.height / 2);
+      const tamanho = +tam.value;
+      let x = Math.floor(c.x / mapa.grade), y = Math.floor(c.y / mapa.grade), pos = limitar({ x, y, tamanho }, x, y), volta = 0;
+      while (!livre(pos.x, pos.y) && volta++ < 40) { x += 1; if (volta % 8 === 0) { x -= 8; y += 1; } pos = limitar({ x, y, tamanho }, x, y); }
+      const base = m.nome.slice(0, 36), repete = [...tokens.values()].filter(t => t.mapa_id === mapa.id && (t.nome === base || t.nome.startsWith(base + ' '))).length;
+      const nome = repete ? base + ' ' + (repete + 1) : base;
+      const r = await sb.from('mesa_tokens').insert({
+        mapa_id: mapa.id, campanha_id: String(camp.id), nome, cor: '#a970ff', tamanho, x: pos.x, y: pos.y,
+        imagem_url: m.imagem_url, personagem_id: null, dono: null, oculto: escondido.checked
+      }).select().single();
+      if (r.error) { aviso(aviso3, mesaErro(r.error), 'ruim'); return; }
+      tokens.set(r.data.id, r.data); selecionado = r.data.id; desenharTokens(); desenharPainel();
+      aviso(aviso3, nome + ' colocado no mapa' + (escondido.checked ? ' (escondido)' : '') + '.', 'bom');
+    }
+    async function renomear(m, campo) {
+      const n = campo.value.trim().slice(0, 40);
+      if (!n) { campo.value = m.nome; return; }
+      if (n === m.nome) return;
+      const r = await sb.from('mesa_monstros').update({ nome: n }).eq('id', m.id);
+      if (r.error) { aviso(aviso3, mesaErro(r.error), 'ruim'); campo.value = m.nome; return; }
+      m.nome = n;
+    }
+    async function apagar(m) {
+      d.close();
+      const ok = await confirmarExclusao({ titulo: 'Excluir ' + m.nome + '?', texto: 'A criatura sai da sua biblioteca. As peças dela que já estão no mapa continuam lá.', rotulo: 'Excluir criatura' });
+      if (ok) {
+        const r = await sb.from('mesa_monstros').delete().eq('id', m.id);
+        if (r.error) { msgTemp(mesaErro(r.error), 'ruim'); }
+        else { const c = caminhoDoMapa(m.imagem_url); if (c) { try { await sb.storage.from(BUCKET_MAPAS).remove([c]); } catch (e) { /* sobra no Storage */ } } }
+      }
+      dialogoMonstros();
+    }
+    function desenhar() {
+      grade.textContent = '';
+      lista.forEach(m => {
+        const nome = el('input', { type: 'text', class: 'monstro-nome', maxlength: '40', value: m.nome, 'aria-label': 'Nome da criatura' });
+        nome.addEventListener('change', () => renomear(m, nome));
+        grade.append(el('div', { class: 'monstro' },
+          el('button', { type: 'button', class: 'monstro-img', title: 'Colocar no mapa', onclick: () => colocar(m) }, el('img', { src: m.imagem_url, alt: m.nome, draggable: 'false' })),
+          nome,
+          el('div', { class: 'monstro-acoes' },
+            el('button', { type: 'button', class: 'btn pequeno', text: 'Colocar', onclick: () => colocar(m) }),
+            el('button', { type: 'button', class: 'btn perigo pequeno', text: '×', title: 'Excluir', 'aria-label': 'Excluir ' + m.nome, onclick: () => apagar(m) }))));
+      });
+      if (!lista.length) grade.append(el('p', { class: 'mesa-dica', text: 'Nenhuma criatura ainda. Toque em "Enviar PNGs" e escolha as imagens.' }));
+    }
+    async function carregar() {
+      const r = await sb.from('mesa_monstros').select('*').eq('campanha_id', String(camp.id)).order('criado_em');
+      if (r.error) { aviso(aviso3, mesaErro(r.error), 'ruim'); return; }
+      lista = r.data; desenhar();
+    }
+    arq.addEventListener('change', async () => {
+      const fs = [...arq.files]; arq.value = '';
+      if (!fs.length) return;
+      let feitos = 0;
+      for (const f of fs) {
+        aviso(aviso3, 'Enviando ' + (feitos + 1) + ' de ' + fs.length + '…');
+        try {
+          const blob = await prepararCriatura(f), caminho = camp.id + '/monstros/' + crypto.randomUUID() + '.png';
+          const up = await sb.storage.from(BUCKET_MAPAS).upload(caminho, blob, { contentType: 'image/png', cacheControl: '31536000' });
+          if (up.error) throw up.error;
+          const url = sb.storage.from(BUCKET_MAPAS).getPublicUrl(caminho).data.publicUrl;
+          const ins = await sb.from('mesa_monstros').insert({ campanha_id: String(camp.id), nome: (f.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim() || 'Criatura').slice(0, 40), imagem_url: url });
+          if (ins.error) { await sb.storage.from(BUCKET_MAPAS).remove([caminho]); throw ins.error; }
+          feitos++;
+        } catch (e) { aviso(aviso3, mesaErro(e), 'ruim'); await carregar(); return; }
+      }
+      await carregar(); aviso(aviso3, feitos + (feitos === 1 ? ' criatura adicionada.' : ' criaturas adicionadas.'), 'bom');
+    });
+
+    d = abrirDialogo(el('h3', { text: 'Monstros e NPCs' }),
+      el('p', { class: 'mesa-dica', text: 'Só você vê esta lista. Toque numa criatura para colocá-la no mapa.' }),
+      el('div', { class: 'duas' },
+        el('div', {}, el('label', { for: 'mTam', text: 'Tamanho ao colocar' }), tam),
+        el('label', { for: 'mEsc', style: 'display:flex;gap:8px;align-items:center;align-self:end;margin-bottom:10px' }, escondido, 'Entrar escondido')),
+      el('div', { class: 'acoes', style: 'justify-content:flex-start;margin:4px 0 10px' }, arq,
+        el('button', { type: 'button', class: 'btn', text: 'Enviar PNGs', onclick: () => arq.click() })),
+      grade, aviso3,
+      el('div', { class: 'acoes' }, el('button', { type: 'button', class: 'btn vazado', text: 'Fechar', onclick: () => d.close() })));
+    await carregar();
   }
 
   // ---------- começo ----------

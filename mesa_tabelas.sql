@@ -160,10 +160,28 @@ create policy mesa_mapas_apagar_imagem on storage.objects for delete to authenti
          and (storage.foldername(name))[1] ~ '^[0-9A-Za-z-]+$'
          and public.mesa_sou_mestre((storage.foldername(name))[1]));
 
+-- ---------- monstros e NPCs (biblioteca do mestre) ----------
+-- Só o mestre da campanha vê e mexe. As imagens ficam no bucket mesa-mapas,
+-- na pasta "<id da campanha>/monstros/".
+create table if not exists public.mesa_monstros (
+  id           uuid primary key default gen_random_uuid(),
+  campanha_id  text not null,
+  nome         text not null check (char_length(nome) between 1 and 40),
+  imagem_url   text not null,
+  criado_em    timestamptz not null default now()
+);
+create index if not exists mesa_monstros_campanha on public.mesa_monstros (campanha_id);
+alter table public.mesa_monstros enable row level security;
+drop policy if exists mesa_monstros_mestre on public.mesa_monstros;
+create policy mesa_monstros_mestre on public.mesa_monstros for all to authenticated
+  using (public.mesa_sou_mestre(campanha_id)) with check (public.mesa_sou_mestre(campanha_id));
+grant select, insert, update, delete on public.mesa_monstros to authenticated;
+
 -- =====================================================================
 -- DESFAZER (só se quiser remover a mesa; apaga mapas e tokens!)
 -- Copie, tire os "-- " do começo das linhas e rode.
 -- =====================================================================
+-- drop table if exists public.mesa_monstros;
 -- drop table if exists public.mesa_tokens;
 -- drop table if exists public.mesa_mapas;
 -- drop function if exists public.mesa_participa(text);
