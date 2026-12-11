@@ -9,7 +9,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#020107">
-<link rel="stylesheet" href="estilo.css?v=202612031230">
+<link rel="stylesheet" href="estilo.css?v=202612111400">
 </head>
 <body>
 <!-- =====================================================================
@@ -58,7 +58,13 @@
     const j = await sb.from('jogadores').select('id,nome');
     if (j.error) throw j.error;
     const nomes = new Map(j.data.map(x => [x.id, x.nome]));
-    desenhar(camp, idsJogadores, nomes, await personagens(camp, nomes));
+    let isolados = [];
+    if (idsJogadores.includes(EU)) {
+      const iso = await sb.from('personagens').select('id,nome,nivel,foto_url').eq('jogador_id', EU).is('campanha_id', null).order('nome');
+      if (iso.error) throw iso.error;
+      isolados = iso.data;
+    }
+    desenhar(camp, idsJogadores, nomes, await personagens(camp, nomes), isolados);
     document.title = camp.nome + ' — COLISÃO RPG';
   }
 
@@ -106,7 +112,7 @@
         atributos));
   }
 
-  function desenhar(c, idsJogadores, nomes, fichas) {
+  function desenhar(c, idsJogadores, nomes, fichas, isolados) {
     const mestre = c.mestre_id === EU, jogador = idsJogadores.includes(EU);
     pagina.textContent = '';
 
@@ -148,6 +154,21 @@
       card.append(ul);
     }
 
+    if (jogador) {
+      card.append(el('h4', { text: 'Adicionar personagem' }));
+      if (isolados.length) {
+        card.append(el('p', { class: 'nota', style: 'margin:0 0 8px', text: 'Toque num personagem seu que está sem campanha para levá-lo para esta.' }),
+          el('div', { class: 'miniaturas' }, isolados.map(p => {
+            const foto = el('span', { class: 'mini-foto' });
+            if (p.foto_url) foto.append(el('img', { src: p.foto_url, alt: '' })); else foto.textContent = iniciais(p.nome);
+            return el('button', { type: 'button', class: 'miniatura', title: 'Adicionar ' + p.nome + ' a ' + c.nome, onclick: () => adicionar(c, p) },
+              foto, el('span', { class: 'mini-nome', text: p.nome }), el('span', { class: 'mini-mais', text: '+ Adicionar' }));
+          })));
+      } else {
+        card.append(el('p', { class: 'nota', style: 'margin:0 0 8px', text: 'Você não tem personagens sem campanha. Crie um novo aqui ou tire um de outra campanha pelo lobby.' }));
+      }
+    }
+
     const acoes = el('div', { class: 'acoes' });
     acoes.append(el('a', { class: 'btn pequeno', href: 'mesa.html?id=' + c.id, text: 'Abrir mesa' }));
     if (jogador) {
@@ -165,6 +186,13 @@
     }
     card.append(acoes);
     pagina.append(card, el('p', { class: 'msg', id: 'cMsg', role: 'status' }));
+  }
+
+  async function adicionar(c, p) {
+    const r = await sb.rpc('mover_personagem', { p_personagem: p.id, p_campanha: c.id });
+    if (r.error) { aviso('#cMsg', erroMsg(r.error), 'ruim'); return; }
+    await carregar();
+    aviso('#cMsg', p.nome + ' agora está em ' + c.nome + '.', 'bom');
   }
 
   async function jogarTambem(c) {

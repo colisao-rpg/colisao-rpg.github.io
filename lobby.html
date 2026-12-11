@@ -9,7 +9,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#020107">
-<link rel="stylesheet" href="estilo.css?v=202611260100">
+<link rel="stylesheet" href="estilo.css?v=202612111400">
 </head>
 <body>
 <!-- =====================================================================
@@ -224,11 +224,8 @@
     if (!p.campanha_id) {
       const opcoes = campanhas.filter(c => souJogadorEm.has(c.id));
       if (opcoes.length) {
-        const sel = el('select', { 'aria-label': 'Campanha para levar ' + p.nome },
-          opcoes.map(c => el('option', { value: c.id, text: c.nome })));
-        rodape.append(el('div', { class: 'levar' }, sel,
-          el('button', { type: 'button', class: 'btn vazado pequeno', text: 'Levar para a campanha',
-            onclick: () => moverPersonagem(p, +sel.value) })));
+        rodape.append(el('p', { class: 'nota', style: 'margin:0' }, 'Para levar para uma campanha, abra a página dela: ',
+          opcoes.map((c, i) => [i ? ', ' : '', el('a', { href: 'campanha.html?id=' + c.id, text: c.nome })]).flat()));
       } else {
         rodape.append(el('p', { class: 'nota', style: 'margin:0',
           text: 'Para levar este personagem a uma campanha, entre numa pela aba Campanhas.' }));

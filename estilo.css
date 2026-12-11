@@ -315,3 +315,12 @@ dialog.confirmar .acoes{display:flex;gap:10px;justify-content:flex-end;flex-wrap
 .foto .moldura.token img.sem-token{opacity:.5}
 .foto .moldura.token:has(img:not(.sem-token)){border:0;background:transparent}
 .foto.token-bloco{margin-top:-4px}
+
+/* miniaturas para adicionar personagem à campanha */
+.miniaturas{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px;margin:0 0 6px}
+.miniatura{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 8px;background:var(--casca);border:1px solid var(--veio);border-radius:12px;color:inherit;font:inherit;cursor:pointer;text-align:center}
+.miniatura:hover,.miniatura:focus-visible{border-color:var(--veio-2)}
+.mini-foto{width:72px;height:90px;border-radius:10px;background:var(--campo);border:1px solid var(--veio);overflow:hidden;display:flex;align-items:center;justify-content:center;font:700 26px var(--f-titulo);color:var(--veio-2)}
+.mini-foto img{width:100%;height:100%;object-fit:cover;display:block}
+.mini-nome{font-size:15px;line-height:1.2;word-break:break-word}
+.mini-mais{font-size:13px;color:var(--nevoa)}
