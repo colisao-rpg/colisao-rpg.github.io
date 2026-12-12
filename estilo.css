@@ -324,3 +324,5 @@ dialog.confirmar .acoes{display:flex;gap:10px;justify-content:flex-end;flex-wrap
 .mini-foto img{width:100%;height:100%;object-fit:cover;display:block}
 .mini-nome{font-size:15px;line-height:1.2;word-break:break-word}
 .mini-mais{font-size:13px;color:var(--nevoa)}
+
+.mover-camp{margin-top:10px}

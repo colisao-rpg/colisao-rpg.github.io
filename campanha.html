@@ -9,7 +9,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#020107">
-<link rel="stylesheet" href="estilo.css?v=202612111400">
+<link rel="stylesheet" href="estilo.css?v=202612121540">
 </head>
 <body>
 <!-- =====================================================================
@@ -42,6 +42,7 @@
   const pagina = $('#pagina');
   const voltar = () => location.replace('lobby.html#campanhas');
   let vivoLigado = false;
+  let destinos = [];                // outras campanhas em que sou mestre (para mover personagens)
   const fichasMestre = new Map();   // id -> dados da ficha, só para o mestre (atualização ao vivo)
 
   if (!id) { aviso('#geral', 'Campanha não indicada. Escolha uma na aba Campanhas do lobby.', 'ruim'); return; }
@@ -58,6 +59,16 @@
     const j = await sb.from('jogadores').select('id,nome');
     if (j.error) throw j.error;
     const nomes = new Map(j.data.map(x => [x.id, x.nome]));
+    destinos = [];
+    if (camp.mestre_id === EU) {
+      const o = await sb.from('campanhas').select('id,nome').eq('mestre_id', EU).neq('id', id).order('nome');
+      if (o.error) throw o.error;
+      if (o.data.length) {
+        const m = await sb.from('campanha_jogadores').select('campanha_id,jogador_id').in('campanha_id', o.data.map(x => x.id));
+        if (m.error) throw m.error;
+        destinos = o.data.map(x => Object.assign({}, x, { membros: new Set(m.data.filter(y => y.campanha_id === x.id).map(y => y.jogador_id)) }));
+      }
+    }
     let isolados = [];
     if (idsJogadores.includes(EU)) {
       const iso = await sb.from('personagens').select('id,nome,nivel,foto_url').eq('jogador_id', EU).is('campanha_id', null).order('nome');
@@ -101,6 +112,17 @@
       [['INT', p.intelecto], ['VIG', p.vigor], ['MOT', p.motricidade]].map(([sigla, v]) =>
         el('span', { class: 'attr-mini', title: ATRIBUTOS[sigla] }, sigla, el('b', { text: v }))));
     fichasMestre.set(p.id, p);
+    // mover para outra campanha do mestre (o dono do personagem precisa jogar nela)
+    const aptos = destinos.filter(d => d.membros.has(p.jogador_id));
+    let mover;
+    if (aptos.length) {
+      const sel = el('select', { 'aria-label': 'Campanha de destino para ' + p.nome }, aptos.map(d => el('option', { value: d.id, text: d.nome })));
+      mover = el('div', { class: 'levar mover-camp' }, sel,
+        el('button', { type: 'button', class: 'btn vazado pequeno', text: 'Mover para esta campanha', onclick: () => moverPara(p, +sel.value, sel.selectedOptions[0].text) }));
+    } else {
+      mover = el('p', { class: 'nota', style: 'margin:8px 0 0',
+        text: destinos.length ? 'Para mover, ' + p.dono + ' precisa participar de outra campanha sua.' : 'Para mover, crie ou tenha outra campanha como mestre.' });
+    }
     return el('div', { class: 'dossie resumo', 'data-pid': p.id }, retrato,
       el('div', {},
         el('h3', {}, el('a', { href: 'ficha.html?id=' + p.id, text: p.nome })),
@@ -109,7 +131,7 @@
           medidor('pv', 'PV', p.pv_atual, p.pv_max, p.pv_atual + '/' + p.pv_max),
           medidor('', 'Humanidade', p.humanidade, 100, p.humanidade + '%'),
           medidor('fric', 'Fricção', p.friccao, 100, p.friccao + '%')),
-        atributos));
+        atributos, mover));
   }
 
   function desenhar(c, idsJogadores, nomes, fichas, isolados) {
@@ -186,6 +208,14 @@
     }
     card.append(acoes);
     pagina.append(card, el('p', { class: 'msg', id: 'cMsg', role: 'status' }));
+  }
+
+  async function moverPara(p, destino, nomeDestino) {
+    if (!confirm('Mover ' + p.nome + ' para ' + nomeDestino + '? As armas da campanha atual saem da ficha; as armas pessoais ficam.')) return;
+    const r = await sb.rpc('mestre_mover_personagem', { p_personagem: p.id, p_destino: destino });
+    if (r.error) { aviso('#cMsg', erroMsg(r.error), 'ruim'); return; }
+    await carregar();
+    aviso('#cMsg', p.nome + ' foi movido para ' + nomeDestino + '.', 'bom');
   }
 
   async function adicionar(c, p) {

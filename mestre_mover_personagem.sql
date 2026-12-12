@@ -1,0 +1,4 @@
+-- Mestre move um personagem da sua campanha para outra campanha dele (aplicado no Supabase).
+-- Regras: só o mestre da campanha atual do personagem; destino precisa ser campanha do mesmo mestre
+-- e o dono do personagem precisa ser jogador dela. Armas de campanha da origem saem da ficha.
+-- (a função está aplicada no banco; veja a migration "mestre_mover_personagem")
