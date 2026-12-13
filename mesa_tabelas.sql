@@ -190,3 +190,18 @@ grant select, insert, update, delete on public.mesa_monstros to authenticated;
 -- drop policy if exists mesa_mapas_enviar        on storage.objects;
 -- drop policy if exists mesa_mapas_apagar_imagem on storage.objects;
 -- (as imagens: apague o bucket "mesa-mapas" pelo painel, em Storage)
+
+-- Um jogador (não mestre) só pode ter UMA peça na mesa da campanha.
+create or replace function public.mesa_limite_peca_jogador() returns trigger
+language plpgsql security definer set search_path to 'public' as $$
+begin
+  if not public.mesa_sou_mestre(new.campanha_id) then
+    if exists (select 1 from public.mesa_tokens t where t.campanha_id = new.campanha_id and t.dono = new.dono) then
+      raise exception 'Cada jogador pode ter só uma peça na mesa. Remova a atual para colocar outra.';
+    end if;
+  end if;
+  return new;
+end; $$;
+drop trigger if exists mesa_limite_peca_jogador on public.mesa_tokens;
+create trigger mesa_limite_peca_jogador before insert on public.mesa_tokens
+  for each row execute function public.mesa_limite_peca_jogador();

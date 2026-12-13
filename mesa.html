@@ -10,7 +10,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#020107">
 <link rel="stylesheet" href="estilo.css?v=202611260100">
-<link rel="stylesheet" href="mesa.css?v=202612031100">
+<link rel="stylesheet" href="mesa.css?v=202612131921">
 </head>
 <body class="mesa">
 <!-- =====================================================================
@@ -192,9 +192,9 @@
       const corpo = el('div', { class: 'corpo' });
       if (imagem) corpo.append(el('img', { src: imagem, alt: '', draggable: 'false' }));
       else corpo.textContent = iniciais(t.nome);
-      e.append(corpo, el('span', { class: 'rotulo', text: t.nome }));
+      e.append(corpo);
     }
-    e.title = t.nome + (t.dono ? ' (' + (nomeDe(t.dono) || 'jogador') + ')' : '');
+    if (souMestre) e.title = t.dono ? (nomeDe(t.dono) || 'jogador') : 'Só o mestre'; else e.removeAttribute('title');
     posicionar(t, e);
   }
 
@@ -286,7 +286,7 @@
   function aoMudarToken(p) {
     if (p.eventType === 'DELETE') {
       const id = p.old && p.old.id;
-      if (id && tokens.delete(id)) { if (selecionado === id) selecionado = null; desenharTokens(); desenharPainel(); }
+      if (id && tokens.delete(id)) { if (selecionado === id) selecionado = null; desenharTokens(); desenharPainel(); desenharBarra(); }
       return;
     }
     const t = p.new;
@@ -494,13 +494,13 @@
     return true;
   }
   async function removerToken(t) {
-    const ok = await confirmarExclusao({ titulo: 'Remover ' + t.nome + '?', texto: 'A peça some da mesa para todos. A ficha do personagem não é afetada.', rotulo: 'Remover peça' });
+    const ok = await confirmarExclusao({ titulo: souMestre ? 'Remover ' + t.nome + '?' : 'Remover sua peça?', texto: 'A peça some da mesa para todos. A ficha do personagem não é afetada.', rotulo: 'Remover peça' });
     if (!ok) return;
     const r = await sb.from('mesa_tokens').delete().eq('id', t.id).select('id');
     if (r.error) { msgTemp(mesaErro(r.error), 'ruim'); return; }
     if (!r.data || !r.data.length) { msgTemp('Você não pode remover esta peça.', 'ruim'); return; }
     tokens.delete(t.id); if (selecionado === t.id) selecionado = null;
-    desenharTokens(); desenharPainel();
+    desenharTokens(); desenharPainel(); desenharBarra();
   }
 
   // ---------- painel da peça selecionada ----------
@@ -512,7 +512,7 @@
     const fechar = el('button', { type: 'button', class: 'btn vazado pequeno', text: 'Fechar', onclick: () => selecionar(null) });
     const caixa = el('div', { class: 'mesa-painel' });
     if (!souMestre) {
-      caixa.append(el('h3', { text: t.nome }), el('p', { class: 'mesa-dica', text: 'Dono: ' + dono }));
+      caixa.append(el('h3', { text: podeMover(t) ? 'Minha peça' : 'Peça' }));
       const acoes = el('div', { class: 'acoes' }, fechar);
       if (podeMover(t)) acoes.prepend(el('button', { type: 'button', class: 'btn perigo pequeno', text: 'Remover', onclick: () => removerToken(t) }));
       caixa.append(acoes);
@@ -561,7 +561,8 @@
       alterna('Encaixar', imaGrade, 'Encaixar as peças na grade ao soltar', () => { imaGrade = !imaGrade; desenharBarra(); }),
       el('button', { type: 'button', class: 'btn vazado', text: 'Centralizar', onclick: centralizar }),
       el('span', { class: 'sep' }));
-    if (mapa) barra.append(el('button', { type: 'button', class: 'btn', text: souMestre ? '+ Peça' : '+ Minha peça', onclick: dialogoToken }));
+    const jaTenho = !souMestre && [...tokens.values()].some(t => t.dono && String(t.dono) === EU);
+    if (mapa && !jaTenho) barra.append(el('button', { type: 'button', class: 'btn', text: souMestre ? '+ Peça' : '+ Minha peça', onclick: dialogoToken }));
     if (souMestre) barra.append(el('button', { type: 'button', class: 'btn vazado', text: 'Monstros', onclick: dialogoMonstros }), el('button', { type: 'button', class: 'btn vazado', text: 'Mapas', onclick: dialogoMapas }));
   }
 
@@ -577,6 +578,7 @@
 
   async function dialogoToken() {
     if (!mapa) return;
+    if (!souMestre && [...tokens.values()].some(t => t.dono && String(t.dono) === EU)) { msgTemp('Você já tem uma peça na mesa.', 'ruim'); return; }
     let fichas = [];
     try {
       const r = await sb.from('personagens').select('id,nome,foto_url,token_url,jogador_id').eq('campanha_id', camp.id).order('nome');
@@ -637,7 +639,7 @@
       if (r.error) { aviso(aviso1, mesaErro(r.error), 'ruim'); return; }
       tokens.set(r.data.id, r.data);
       selecionado = r.data.id;
-      desenharTokens(); desenharPainel();
+      desenharTokens(); desenharPainel(); desenharBarra();
       d.close();
     });
   }
