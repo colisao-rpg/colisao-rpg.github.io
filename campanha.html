@@ -9,7 +9,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#020107">
-<link rel="stylesheet" href="estilo.css?v=202612121540">
+<link rel="stylesheet" href="estilo.css?v=202612131900">
 </head>
 <body>
 <!-- =====================================================================
@@ -63,11 +63,7 @@
     if (camp.mestre_id === EU) {
       const o = await sb.from('campanhas').select('id,nome').eq('mestre_id', EU).neq('id', id).order('nome');
       if (o.error) throw o.error;
-      if (o.data.length) {
-        const m = await sb.from('campanha_jogadores').select('campanha_id,jogador_id').in('campanha_id', o.data.map(x => x.id));
-        if (m.error) throw m.error;
-        destinos = o.data.map(x => Object.assign({}, x, { membros: new Set(m.data.filter(y => y.campanha_id === x.id).map(y => y.jogador_id)) }));
-      }
+      destinos = o.data;
     }
     let isolados = [];
     if (idsJogadores.includes(EU)) {
@@ -112,16 +108,14 @@
       [['INT', p.intelecto], ['VIG', p.vigor], ['MOT', p.motricidade]].map(([sigla, v]) =>
         el('span', { class: 'attr-mini', title: ATRIBUTOS[sigla] }, sigla, el('b', { text: v }))));
     fichasMestre.set(p.id, p);
-    // mover para outra campanha do mestre (o dono do personagem precisa jogar nela)
-    const aptos = destinos.filter(d => d.membros.has(p.jogador_id));
+    // mover para outra campanha do mestre; o dono entra nela automaticamente
     let mover;
-    if (aptos.length) {
-      const sel = el('select', { 'aria-label': 'Campanha de destino para ' + p.nome }, aptos.map(d => el('option', { value: d.id, text: d.nome })));
+    if (destinos.length) {
+      const sel = el('select', { 'aria-label': 'Campanha de destino para ' + p.nome }, destinos.map(d => el('option', { value: d.id, text: d.nome })));
       mover = el('div', { class: 'levar mover-camp' }, sel,
-        el('button', { type: 'button', class: 'btn vazado pequeno', text: 'Mover para esta campanha', onclick: () => moverPara(p, +sel.value, sel.selectedOptions[0].text) }));
+        el('button', { type: 'button', class: 'btn vazado pequeno', text: 'Mover personagem', onclick: () => moverPara(p, +sel.value, sel.selectedOptions[0].text) }));
     } else {
-      mover = el('p', { class: 'nota', style: 'margin:8px 0 0',
-        text: destinos.length ? 'Para mover, ' + p.dono + ' precisa participar de outra campanha sua.' : 'Para mover, crie ou tenha outra campanha como mestre.' });
+      mover = el('p', { class: 'nota', style: 'margin:8px 0 0', text: 'Para mover, crie ou tenha outra campanha como mestre.' });
     }
     return el('div', { class: 'dossie resumo', 'data-pid': p.id }, retrato,
       el('div', {},
@@ -162,7 +156,8 @@
     card.append(el('h4', { text: 'Mestre e jogadores' }),
       el('ul', { class: 'lista-nomes' },
         el('li', {}, nomes.get(c.mestre_id) || 'Mestre', ' ', el('small', { text: '(mestre)' })),
-        idsJogadores.map(j => el('li', { text: nomes.get(j) || 'Jogador' }))));
+        idsJogadores.map(j => el('li', {}, nomes.get(j) || 'Jogador',
+          mestre && j !== EU && destinos.length ? moverJogadorCtl(c, j, nomes.get(j) || 'Jogador') : null))));
 
     card.append(el('h4', { text: 'Personagens' }));
     if (mestre && fichas.length) {
@@ -210,8 +205,22 @@
     pagina.append(card, el('p', { class: 'msg', id: 'cMsg', role: 'status' }));
   }
 
+  function moverJogadorCtl(c, j, nome) {
+    const sel = el('select', { 'aria-label': 'Campanha de destino para ' + nome }, destinos.map(d => el('option', { value: d.id, text: d.nome })));
+    return el('span', { class: 'levar mover-camp mover-jogador' }, sel,
+      el('button', { type: 'button', class: 'btn vazado pequeno', text: 'Mover jogador', onclick: () => moverJogador(c, j, nome, +sel.value, sel.selectedOptions[0].text) }));
+  }
+
+  async function moverJogador(c, j, nome, destino, nomeDestino) {
+    if (!confirm('Mover ' + nome + ' para ' + nomeDestino + '? Ele sai de ' + c.nome + ' e entra na outra com todos os personagens que tem aqui. As armas desta campanha saem das fichas; as pessoais ficam.')) return;
+    const r = await sb.rpc('mestre_mover_jogador', { p_jogador: j, p_origem: c.id, p_destino: destino });
+    if (r.error) { aviso('#cMsg', erroMsg(r.error), 'ruim'); return; }
+    await carregar();
+    aviso('#cMsg', nome + ' foi movido para ' + nomeDestino + '.', 'bom');
+  }
+
   async function moverPara(p, destino, nomeDestino) {
-    if (!confirm('Mover ' + p.nome + ' para ' + nomeDestino + '? As armas da campanha atual saem da ficha; as armas pessoais ficam.')) return;
+    if (!confirm('Mover ' + p.nome + ' para ' + nomeDestino + '? ' + p.dono + ' entra nessa campanha automaticamente. As armas da campanha atual saem da ficha; as armas pessoais ficam.')) return;
     const r = await sb.rpc('mestre_mover_personagem', { p_personagem: p.id, p_destino: destino });
     if (r.error) { aviso('#cMsg', erroMsg(r.error), 'ruim'); return; }
     await carregar();

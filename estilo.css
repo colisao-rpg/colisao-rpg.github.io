@@ -326,3 +326,5 @@ dialog.confirmar .acoes{display:flex;gap:10px;justify-content:flex-end;flex-wrap
 .mini-mais{font-size:13px;color:var(--nevoa)}
 
 .mover-camp{margin-top:10px}
+
+.lista-nomes .mover-jogador{display:inline-flex;margin:4px 0 4px 10px;vertical-align:middle;max-width:100%}
