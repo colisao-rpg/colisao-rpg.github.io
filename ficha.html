@@ -421,6 +421,23 @@
       $('#campTexto').textContent = '';
       $('#campTexto').append('Campanha: ', el('b', { text: camp ? camp.nome : (campanhaId ? 'campanha' : 'nenhuma (isolado)') }));
       if (dono !== EU) $('#campTexto').append(el('span', { class: 'etiqueta mestre', style: 'margin-left:8px', text: 'Você está vendo como mestre' }));
+      // mestre: manda o personagem para outra campanha dele; o dono entra nela automaticamente
+      if (camp && camp.mestre_id === EU) {
+        const destinos = campanhas.filter(c => c.mestre_id === EU && c.id !== campanhaId);
+        if (destinos.length) {
+          const sel = el('select', { 'aria-label': 'Campanha de destino', style: 'width:auto;margin:0 6px 0 12px' },
+            destinos.map(c => el('option', { value: c.id, text: c.nome })));
+          $('#campTexto').append(el('span', { class: 'mover-ficha' }, sel,
+            el('button', { type: 'button', class: 'btn vazado pequeno', text: 'Mover para outra campanha', onclick: async () => {
+              const nomeDestino = sel.selectedOptions[0].text;
+              if (!confirm('Mover este personagem para ' + nomeDestino + '? O dono entra nessa campanha automaticamente. As armas da campanha atual saem da ficha; as armas pessoais ficam.' + (sujo ? '\n\nAlterações não salvas desta ficha serão perdidas.' : ''))) return;
+              const r = await sb.rpc('mestre_mover_personagem', { p_personagem: id, p_destino: +sel.value });
+              if (r.error) { aviso('#geral', erroMsg(r.error), 'ruim'); return; }
+              sujo = false;
+              location.reload();
+            } })));
+        }
+      }
     }
   }
 
