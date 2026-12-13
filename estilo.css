@@ -328,3 +328,9 @@ dialog.confirmar .acoes{display:flex;gap:10px;justify-content:flex-end;flex-wrap
 .mover-camp{margin-top:10px}
 
 .lista-nomes .mover-jogador{display:inline-flex;margin:4px 0 4px 10px;vertical-align:middle;max-width:100%}
+
+.levar-lote{margin:12px 0;padding:10px 12px;border:1px solid var(--veio);border-radius:12px;background:var(--casca)}
+.levar-lote summary{cursor:pointer;font-weight:600}
+.lista-marcas{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:4px 12px;margin:6px 0 10px;max-height:220px;overflow:auto}
+.marca-jogador{display:flex;align-items:center;gap:6px;margin:4px 0;cursor:pointer}
+.marca-jogador input{width:auto;margin:0}

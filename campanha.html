@@ -9,7 +9,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#020107">
-<link rel="stylesheet" href="estilo.css?v=202612131900">
+<link rel="stylesheet" href="estilo.css?v=202612131930">
 </head>
 <body>
 <!-- =====================================================================
@@ -159,6 +159,9 @@
         idsJogadores.map(j => el('li', {}, nomes.get(j) || 'Jogador',
           mestre && j !== EU && destinos.length ? moverJogadorCtl(c, j, nomes.get(j) || 'Jogador') : null))));
 
+    const outros = idsJogadores.filter(j => j !== EU);
+    if (mestre && destinos.length && outros.length) card.append(painelLevar(c, outros, nomes));
+
     card.append(el('h4', { text: 'Personagens' }));
     if (mestre && fichas.length) {
       card.append(el('div', { class: 'dossies resumos' }, fichas.map(resumoPersonagem)));
@@ -209,6 +212,41 @@
     const sel = el('select', { 'aria-label': 'Campanha de destino para ' + nome }, destinos.map(d => el('option', { value: d.id, text: d.nome })));
     return el('span', { class: 'levar mover-camp mover-jogador' }, sel,
       el('button', { type: 'button', class: 'btn vazado pequeno', text: 'Mover jogador', onclick: () => moverJogador(c, j, nome, +sel.value, sel.selectedOptions[0].text) }));
+  }
+
+  // mestre: leva vários jogadores de uma vez para outra campanha dele (ex.: playtest -> sessão)
+  function painelLevar(c, ids, nomes) {
+    const sel = el('select', { 'aria-label': 'Campanha de destino' }, destinos.map(d => el('option', { value: d.id, text: d.nome })));
+    const caixas = ids.map(j => {
+      const cx = el('input', { type: 'checkbox', value: j, checked: true });
+      return { j, cx, linha: el('label', { class: 'marca-jogador' }, cx, ' ', nomes.get(j) || 'Jogador') };
+    });
+    const todos = el('input', { type: 'checkbox', checked: true });
+    todos.onchange = () => caixas.forEach(x => { x.cx.checked = todos.checked; });
+    const comPers = el('input', { type: 'checkbox', checked: true });
+    const manter = el('input', { type: 'checkbox', checked: true });
+    const botao = el('button', { type: 'button', class: 'btn pequeno', text: 'Levar selecionados' });
+    botao.onclick = async () => {
+      const marcados = caixas.filter(x => x.cx.checked).map(x => x.j);
+      if (!marcados.length) { aviso('#cMsg', 'Marque pelo menos um jogador.', 'ruim'); return; }
+      const nomeDestino = sel.selectedOptions[0].text;
+      if (!confirm('Levar ' + marcados.length + ' jogador(es) para ' + nomeDestino + '?' + (comPers.checked ? ' Os personagens deles desta campanha vão junto (as armas desta campanha saem das fichas).' : '') + (manter.checked ? '' : ' Eles saem desta campanha.'))) return;
+      botao.disabled = true;
+      const r = await sb.rpc('mestre_levar_jogadores', { p_origem: c.id, p_destino: +sel.value, p_jogadores: marcados, p_personagens: comPers.checked, p_manter: manter.checked });
+      botao.disabled = false;
+      if (r.error) { aviso('#cMsg', erroMsg(r.error), 'ruim'); return; }
+      await carregar();
+      aviso('#cMsg', r.data + ' jogador(es) levado(s) para ' + nomeDestino + '.', 'bom');
+    };
+    return el('details', { class: 'levar-lote' },
+      el('summary', { text: 'Levar jogadores para outra campanha' }),
+      el('p', { class: 'nota', style: 'margin:8px 0', text: 'Os jogadores entram na campanha de destino automaticamente, sem precisar de código.' }),
+      el('div', { class: 'campo' }, el('label', { text: 'Campanha de destino' }), sel),
+      el('label', { class: 'marca-jogador' }, todos, ' ', el('b', { text: 'Selecionar todos' })),
+      el('div', { class: 'lista-marcas' }, caixas.map(x => x.linha)),
+      el('label', { class: 'marca-jogador' }, comPers, ' Levar também os personagens deles'),
+      el('label', { class: 'marca-jogador' }, manter, ' Continuar também nesta campanha'),
+      el('div', { class: 'acoes', style: 'margin-top:8px' }, botao));
   }
 
   async function moverJogador(c, j, nome, destino, nomeDestino) {
