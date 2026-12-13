@@ -10,7 +10,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#020107">
 <link rel="stylesheet" href="estilo.css?v=202611260100">
-<link rel="stylesheet" href="mesa.css?v=202612131921">
+<link rel="stylesheet" href="mesa.css?v=202612131950">
 </head>
 <body class="mesa">
 <!-- =====================================================================
@@ -561,7 +561,7 @@
       alterna('Encaixar', imaGrade, 'Encaixar as peças na grade ao soltar', () => { imaGrade = !imaGrade; desenharBarra(); }),
       el('button', { type: 'button', class: 'btn vazado', text: 'Centralizar', onclick: centralizar }),
       el('span', { class: 'sep' }));
-    const jaTenho = !souMestre && [...tokens.values()].some(t => t.dono && String(t.dono) === EU);
+    const jaTenho = !souMestre && [...tokens.values()].some(t => t.mapa_id === mapa.id && t.dono && String(t.dono) === EU);
     if (mapa && !jaTenho) barra.append(el('button', { type: 'button', class: 'btn', text: souMestre ? '+ Peça' : '+ Minha peça', onclick: dialogoToken }));
     if (souMestre) barra.append(el('button', { type: 'button', class: 'btn vazado', text: 'Monstros', onclick: dialogoMonstros }), el('button', { type: 'button', class: 'btn vazado', text: 'Mapas', onclick: dialogoMapas }));
   }
@@ -578,7 +578,7 @@
 
   async function dialogoToken() {
     if (!mapa) return;
-    if (!souMestre && [...tokens.values()].some(t => t.dono && String(t.dono) === EU)) { msgTemp('Você já tem uma peça na mesa.', 'ruim'); return; }
+    if (!souMestre && [...tokens.values()].some(t => t.mapa_id === mapa.id && t.dono && String(t.dono) === EU)) { msgTemp('Você já tem uma peça neste mapa.', 'ruim'); return; }
     let fichas = [];
     try {
       const r = await sb.from('personagens').select('id,nome,foto_url,token_url,jogador_id').eq('campanha_id', camp.id).order('nome');
